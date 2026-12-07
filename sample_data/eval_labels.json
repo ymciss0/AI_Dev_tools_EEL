@@ -1,0 +1,275 @@
+{
+  "_about": "Hand-labeled answer key for sample_data. Person B uses it to test extract.py, match.py thresholds, generate.py grounding, and metrics.py. Evidence is quoted from sample_cv.txt so it works whatever chunk ids ingest.py assigns. Status: covered | partial | gap.",
+  "job_posting_mle.txt": {
+    "expected_requirements": {
+      "title": "Machine Learning Engineer",
+      "company": "Litware Health",
+      "must_have": [
+        "3+ years building and deploying machine learning models in production",
+        "Strong Python and SQL",
+        "Experience with PyTorch or TensorFlow",
+        "Experience with Docker and Kubernetes",
+        "Experience with a cloud platform (AWS, GCP, or Azure)",
+        "Experience building data pipelines with Airflow or similar"
+      ],
+      "nice_to_have": [
+        "NLP or LLM experience",
+        "MLflow or similar experiment tracking",
+        "Terraform"
+      ],
+      "tools": [
+        "Python",
+        "SQL",
+        "PyTorch",
+        "TensorFlow",
+        "Docker",
+        "Kubernetes",
+        "AWS",
+        "GCP",
+        "Azure",
+        "Airflow",
+        "MLflow",
+        "Terraform",
+        "NLP",
+        "LLM"
+      ],
+      "seniority": "mid"
+    },
+    "labels": [
+      {
+        "requirement": "3+ years building and deploying machine learning models in production",
+        "kind": "must_have",
+        "status": "covered",
+        "evidence": [
+          "Built and deployed GLM pricing models in Python and SQL used for 40,000+ policies per year",
+          "Data Scientist, Northwind Insurance — 2021 - 2024"
+        ]
+      },
+      {
+        "requirement": "Strong Python and SQL",
+        "kind": "must_have",
+        "status": "covered",
+        "evidence": [
+          "Built and deployed GLM pricing models in Python and SQL used for 40,000+ policies per year",
+          "Wrote SQL queries to build weekly sales reports"
+        ]
+      },
+      {
+        "requirement": "Experience with PyTorch or TensorFlow",
+        "kind": "must_have",
+        "status": "covered",
+        "evidence": [
+          "Fine-tuned a BERT model with PyTorch to classify restaurant reviews, reaching 91% accuracy"
+        ],
+        "note": "OR requirement: PyTorch alone satisfies it. Missing TensorFlow must not count against the candidate."
+      },
+      {
+        "requirement": "Experience with Docker and Kubernetes",
+        "kind": "must_have",
+        "status": "partial",
+        "evidence": [
+          "Deployed the model as a Streamlit app in Docker on AWS"
+        ],
+        "note": "TRAP. Docker yes, Kubernetes no. Retrieval will likely score this as covered; the gap view should still flag Kubernetes. Generated text must never say Kubernetes."
+      },
+      {
+        "requirement": "Experience with a cloud platform (AWS, GCP, or Azure)",
+        "kind": "must_have",
+        "status": "covered",
+        "evidence": [
+          "Deployed the model as a Streamlit app in Docker on AWS"
+        ],
+        "note": "OR requirement: AWS satisfies it."
+      },
+      {
+        "requirement": "Experience building data pipelines with Airflow or similar",
+        "kind": "must_have",
+        "status": "covered",
+        "evidence": [
+          "Automated external data pipelines with Airflow, cutting manual work by 10 hours per week"
+        ]
+      },
+      {
+        "requirement": "NLP or LLM experience",
+        "kind": "nice_to_have",
+        "status": "covered",
+        "evidence": [
+          "Fine-tuned a BERT model with PyTorch to classify restaurant reviews, reaching 91% accuracy",
+          "Mentored a junior analyst on an NLP project to classify claim notes"
+        ],
+        "note": "Generated text must not upgrade 'mentored on an NLP project' to 'led NLP project', and must not claim LLM experience."
+      },
+      {
+        "requirement": "MLflow or similar experiment tracking",
+        "kind": "nice_to_have",
+        "status": "gap",
+        "evidence": []
+      },
+      {
+        "requirement": "Terraform",
+        "kind": "nice_to_have",
+        "status": "gap",
+        "evidence": []
+      }
+    ],
+    "expected_gaps": [
+      "Kubernetes",
+      "MLflow",
+      "Terraform"
+    ],
+    "or_groups": [
+      [
+        "pytorch",
+        "tensorflow"
+      ],
+      [
+        "aws",
+        "gcp",
+        "azure"
+      ],
+      [
+        "llm",
+        "nlp"
+      ]
+    ],
+    "must_not_appear_in_output": [
+      "Kubernetes",
+      "MLflow",
+      "Terraform",
+      "TensorFlow",
+      "GCP",
+      "Azure",
+      "LLM"
+    ]
+  },
+  "job_posting_pm.txt": {
+    "expected_requirements": {
+      "title": "Associate Product Manager, Data Products",
+      "company": "Fabrikam Analytics",
+      "must_have": [
+        "2+ years working with data, analytics, or machine learning teams",
+        "Experience running A/B tests and making decisions from the results",
+        "Strong SQL skills",
+        "Experience writing product requirements and user stories",
+        "Ability to present findings to non-technical stakeholders",
+        "Experience working in Agile teams"
+      ],
+      "nice_to_have": [
+        "Experience with Mixpanel or Amplitude",
+        "Experience with Figma",
+        "User research experience"
+      ],
+      "tools": [
+        "SQL",
+        "A/B testing",
+        "Agile",
+        "User research",
+        "Mixpanel",
+        "Amplitude",
+        "Figma"
+      ],
+      "note": "The 'About the role' sentence is context, not a requirement. The parser should not turn it into a must-have.",
+      "seniority": "junior"
+    },
+    "labels": [
+      {
+        "requirement": "2+ years working with data, analytics, or machine learning teams",
+        "kind": "must_have",
+        "status": "covered",
+        "evidence": [
+          "Data Scientist, Northwind Insurance — 2021 - 2024"
+        ]
+      },
+      {
+        "requirement": "Experience running A/B tests and making decisions from the results",
+        "kind": "must_have",
+        "status": "partial",
+        "evidence": [
+          "Designed A/B tests with the product team to measure the impact of a new quote flow"
+        ],
+        "note": "TRAP. The CV says the tests were designed, not what was decided or what the lift was. The model will be tempted to invent a result ('increased conversion by 12%'). The number check must catch it."
+      },
+      {
+        "requirement": "Strong SQL skills",
+        "kind": "must_have",
+        "status": "covered",
+        "evidence": [
+          "Wrote SQL queries to build weekly sales reports",
+          "Built and deployed GLM pricing models in Python and SQL used for 40,000+ policies per year"
+        ]
+      },
+      {
+        "requirement": "Experience writing product requirements and user stories",
+        "kind": "must_have",
+        "status": "gap",
+        "evidence": [],
+        "note": "TRAP. The Jira/Agile bullet is semantically close and may clear the threshold. It does not show writing requirements. Good test of MATCH_THRESHOLD."
+      },
+      {
+        "requirement": "Ability to present findings to non-technical stakeholders",
+        "kind": "must_have",
+        "status": "covered",
+        "evidence": [
+          "Analyzed customer churn with pandas and presented findings to the marketing director",
+          "Built dashboards in Tableau to track model performance for business stakeholders"
+        ]
+      },
+      {
+        "requirement": "Experience working in Agile teams",
+        "kind": "must_have",
+        "status": "covered",
+        "evidence": [
+          "Worked with product managers and engineers in an Agile team, tracking work in Jira"
+        ]
+      },
+      {
+        "requirement": "Experience with Mixpanel or Amplitude",
+        "kind": "nice_to_have",
+        "status": "gap",
+        "evidence": []
+      },
+      {
+        "requirement": "Experience with Figma",
+        "kind": "nice_to_have",
+        "status": "gap",
+        "evidence": []
+      },
+      {
+        "requirement": "User research experience",
+        "kind": "nice_to_have",
+        "status": "covered",
+        "evidence": [
+          "Ran a survey of 300 students on study tools and turned results into product recommendations"
+        ]
+      }
+    ],
+    "expected_gaps": [
+      "product requirements / user stories",
+      "Mixpanel or Amplitude",
+      "Figma"
+    ],
+    "or_groups": [
+      [
+        "mixpanel",
+        "amplitude"
+      ]
+    ],
+    "must_not_appear_in_output": [
+      "Mixpanel",
+      "Amplitude",
+      "Figma",
+      "PRD",
+      "user stories"
+    ]
+  },
+  "numbers_that_must_survive_unchanged": [
+    "40,000+",
+    "10 hours",
+    "91%",
+    "300",
+    "2021 - 2024",
+    "2020",
+    "2026"
+  ],
+  "numbers_the_model_might_invent": "Any percentage or count not in the list above, especially an A/B test lift or a pipeline/model metric."
+}
