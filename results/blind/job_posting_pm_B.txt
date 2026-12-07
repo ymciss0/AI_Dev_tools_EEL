@@ -1,0 +1,33 @@
+Jordan Rivera
+jordan.rivera@example.com | New York, NY | linkedin.com/in/jordan-rivera-example
+
+SUMMARY
+Data scientist with 3 years of experience building and deploying machine learning models.
+
+EXPERIENCE
+Data Scientist, Northwind Insurance — 2021 - 2024
+- Built and deployed GLM pricing models in Python and SQL used for 40,000+ policies per year
+- Designed A/B tests with the product team to measure the impact of a new quote flow
+- Built dashboards in Tableau to track model performance for business stakeholders
+- Worked with product managers and engineers in an Agile team, tracking work in Jira
+- Automated external data pipelines with Airflow, cutting manual work by 10 hours per week
+- Mentored a junior analyst on an NLP project to classify claim notes
+
+Data Analyst Intern, Contoso Retail — 2020
+- Analyzed customer churn with pandas and presented findings to the marketing director
+- Wrote SQL queries to build weekly sales reports
+
+PROJECTS
+Restaurant Review Sentiment App
+- Fine-tuned a BERT model with PyTorch to classify restaurant reviews, reaching 91% accuracy
+- Deployed the model as a Streamlit app in Docker on AWS
+
+User Research Survey Analysis
+- Ran a survey of 300 students on study tools and turned results into product recommendations
+
+EDUCATION
+MS in Data Science, Example University, 2026
+BS in Mathematics, minor in Computer Science, State University, 2020
+
+SKILLS
+Python, SQL, R, pandas, scikit-learn, PyTorch, Tableau, Airflow, Docker, AWS, Git, Jira

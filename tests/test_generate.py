@@ -133,3 +133,16 @@ def test_cover_letter_drops_invented_sentences(chunks):
     clean, warnings = validate_cover_letter(letter, chunks)
     assert clean.paragraphs == ["I built pricing models in Python and SQL.", "I would welcome the chance to talk."]
     assert len(warnings) == 1
+
+
+def test_offline_resume_lists_newest_role_first(chunks):
+    from app.generate import _rule_based_resume
+    # Give the intern bullets first, as relevance ranking might.
+    intern = [c for c in chunks if "Contoso" in c.role]
+    ds = [c for c in chunks if "Northwind" in c.role]
+    edu = [c for c in chunks if c.section == "education"]
+    project = [c for c in chunks if c.section == "projects" and c.text != c.role]
+    resume = _rule_based_resume(Requirements(title="PM"), project + intern + ds + edu)
+    assert [e.org for e in resume.experience][:2] == ["Northwind Insurance", "Contoso Retail"]
+    assert resume.experience[-1].dates == ""          # projects after jobs
+    assert resume.education[0].startswith("MS")        # 2026 before 2020

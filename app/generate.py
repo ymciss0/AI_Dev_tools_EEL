@@ -55,7 +55,19 @@ def _split_role(role: str, date: str = "") -> tuple[str, str]:
     return role.strip(), ""
 
 
+def _latest_year(text: str) -> int:
+    """Most recent year in a date range ("2021 - 2024" -> 2024, "2021 - Present" -> 9999)."""
+    if re.search(r"present|current|now", text, re.I):
+        return 9999
+    years = [int(y) for y in re.findall(r"(?:19|20)\d\d", text)]
+    return max(years) if years else 0
+
+
 def _rule_based_resume(reqs: Requirements, evidence: list[Chunk]) -> ResumeJSON:
+    """Offline resume: the user's own bullets, most relevant first within each role.
+
+    Roles are listed newest first (experience before projects), as recruiters expect.
+    """
     groups: "OrderedDict[str, list[Chunk]]" = OrderedDict()
     for c in evidence:
         if c.section in ("experience", "projects", "leadership", "volunteer") and c.text != c.role:
@@ -63,15 +75,18 @@ def _rule_based_resume(reqs: Requirements, evidence: list[Chunk]) -> ResumeJSON:
     exp = []
     for role, cs in groups.items():
         title, org = _split_role(role, cs[0].date)
-        exp.append(Experience(role=title, org=org, dates=cs[0].date,
-                              bullets=[Bullet(text=c.text, source_id=c.id) for c in cs[:5]]))
+        exp.append((cs[0].section != "experience", -_latest_year(cs[0].date or role),
+                    Experience(role=title, org=org, dates=cs[0].date,
+                               bullets=[Bullet(text=c.text, source_id=c.id) for c in cs[:5]])))
+    exp.sort(key=lambda x: (x[0], x[1]))   # stable: ties keep relevance order
     text = " ".join(c.text for c in evidence)
+    education = sorted((c.text for c in evidence if c.section == "education"), key=lambda t: -_latest_year(t))
     return ResumeJSON(
         summary=f"Candidate for {reqs.title or 'this role'} with experience in "
                 f"{', '.join(find_terms(text)[:5]) or 'the areas below'}.",
-        experience=exp,
+        experience=[e for _, _, e in exp],
         skills=find_terms(text),
-        education=[c.text for c in evidence if c.section == "education"],
+        education=education,
     )
 
 
