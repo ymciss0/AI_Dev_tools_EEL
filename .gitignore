@@ -1,0 +1,10 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets
+.env
+
+# Real documents (CVs, reports...). Never commit them. Use sample_data/ for fictional test files.
+private_data/

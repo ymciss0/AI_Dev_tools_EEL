@@ -1,33 +1,45 @@
-"""Person A: read uploaded files and split them into Chunks.
+"""Person A: read uploaded files, clean the text, and send it to the right chunker.
 
-One chunk = one bullet or one short paragraph, with its section and role.
+The chunkers themselves are in app/chunkers.py (one per document type).
 """
-import hashlib
 import io
 import re
+import unicodedata
 from pathlib import Path
 
+# BULLET_RE is also imported from here by scripts/check_extraction.py.
+from app.chunkers import (BULLET_RE, CV_SECTIONS, DATE_RE, REPORT_SECTIONS, chunk_cv,
+                          chunk_generic, chunk_readme, chunk_report, detect_heading, section_for)
 from app.schemas import Chunk
 
-SECTION_WORDS = {
-    "experience": "experience", "work experience": "experience",
-    "professional experience": "experience", "employment": "experience",
-    "projects": "projects", "personal projects": "projects", "academic projects": "projects",
-    "education": "education", "coursework": "coursework", "relevant coursework": "coursework",
-    "skills": "skills", "technical skills": "skills", "certifications": "certifications",
-    "summary": "summary", "profile": "summary", "publications": "publications",
-    "leadership": "leadership", "volunteer": "volunteer", "awards": "awards",
-}
-BULLET_RE = re.compile(r"^\s*([-•*▪●◦–]|\d+[.)])\s+")
-DATE_RE = re.compile(
-    r"((jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?(19|20)\d{2}"
-    r"(\s*[-–to]+\s*(((jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?(19|20)\d{2}|present|current))?",
-    re.I,
-)
+# Bullet symbols found in PDF and Word exports. All become "-".
+# \uf0b7, \uf0a7, \uf076, \uf0d8, \uf0fc are Symbol/Wingdings private-use bullets.
+BULLET_CHARS = "•●◦▪▫■□‣⁃∙·○➢➤►▶✓✔\uf0b7\uf0a7\uf076\uf0d8\uf0fc"
+GLYPH_BULLET_RE = re.compile(rf"^[{re.escape(BULLET_CHARS)}]\s*|^o\s+(?=\S)")
+INVISIBLE_RE = re.compile("[\u200b\u200c\u200d\u2060\ufeff\u00ad]")
+
+
+def normalize_text(text: str) -> str:
+    """Clean extracted text so PDF, DOCX and TXT look the same to the chunker."""
+    text = unicodedata.normalize("NFKC", text)        # ligatures, odd spaces
+    text = INVISIBLE_RE.sub("", text)
+    text = re.sub(r"(\w)-\n([a-z])", r"\1\2", text)   # develop-\nment -> development
+    lines = []
+    for raw in text.splitlines():
+        line = re.sub(r"[ \t]+", " ", raw).strip()
+        line = GLYPH_BULLET_RE.sub("- ", line)
+        lines.append(line)
+    text = "\n".join(lines)
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
 def read_file(data: bytes, filename: str) -> str:
-    """Return plain text from a PDF, DOCX, TXT or MD file."""
+    """Return clean plain text from a PDF, DOCX, TXT or MD file."""
+    return normalize_text(_read_raw(data, filename))
+
+
+def _read_raw(data: bytes, filename: str) -> str:
+    """Return the raw extracted text, before cleaning."""
     ext = Path(filename).suffix.lower()
     if ext == ".pdf":
         from pypdf import PdfReader
@@ -52,71 +64,46 @@ def read_file(data: bytes, filename: str) -> str:
     return data.decode("utf-8", errors="ignore")
 
 
-def _section_of(line: str) -> str | None:
-    key = re.sub(r"[^a-z ]", "", line.lower()).strip()
-    return SECTION_WORDS.get(key)
+# One chunker per document type. To add a type: write its chunker, add it here
+# and teach classify_document() to recognize it.
+CHUNKERS = {"cv": chunk_cv, "report": chunk_report, "readme": chunk_readme,
+            "generic": chunk_generic}
 
 
-def _chunk_id(source: str, text: str) -> str:
-    return hashlib.sha1(f"{source}::{text}".encode()).hexdigest()[:10]
+def classify_document(text: str, filename: str) -> str:
+    """Guess the document type from the file name and the headings found.
+
+    - .md files or files named README -> "readme"
+    - Otherwise count distinct CV sections (experience, skills...) and report
+      sections (data, methods, results...) among heading-shaped lines.
+      2+ and more than the other type wins. "summary" counts for neither.
+    - No clear winner: many bullets and dates -> "cv" (a CV without headings),
+      else "generic".
+    """
+    name = filename.lower()
+    if name.endswith((".md", ".markdown")) or "readme" in name:
+        return "readme"
+    cv, report = set(), set()
+    for line in text.splitlines():
+        h = detect_heading(line)
+        if h:
+            cv.add(section_for(h.title, CV_SECTIONS))
+            report.add(section_for(h.title, REPORT_SECTIONS))
+    cv -= {None, "skip", "summary"}
+    report -= {None, "skip", "summary"}
+    if len(cv) >= 2 and len(cv) > len(report):
+        return "cv"
+    if len(report) >= 2 and len(report) > len(cv):
+        return "report"
+    lines = text.splitlines()
+    bullets = sum(1 for l in lines if BULLET_RE.match(l))
+    dates = sum(1 for l in lines if DATE_RE.search(l))
+    return "cv" if bullets >= 5 and dates >= 2 else "generic"
 
 
 def chunk_text(text: str, source_doc: str) -> list[Chunk]:
-    """Split text into bullet-level chunks.
-
-    Rules (simple on purpose, improve as needed):
-    - A line matching a known heading starts a new section.
-    - A bullet line starts a new chunk. Wrapped lines are joined to it.
-    - A non-bullet line in experience/projects is treated as the role line.
-    - Other long lines become their own chunk.
-    """
-    chunks: list[Chunk] = []
-    section, role, date = "", "", ""
-    current: list[str] = []
-
-    def flush():
-        nonlocal current
-        body = " ".join(current).strip()
-        if len(body) > 15:
-            chunks.append(Chunk(id=_chunk_id(source_doc, body), text=body, source_doc=source_doc,
-                                section=section, role=role, date=date))
-        current = []
-
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line:
-            flush()
-            continue
-        sec = _section_of(line)
-        if sec and len(line) < 40:
-            flush()
-            section, role, date = sec, "", ""
-            continue
-        if BULLET_RE.match(line):
-            flush()
-            current = [BULLET_RE.sub("", line)]
-            continue
-        if current and (line[0].islower() or current[-1].endswith((",", "and", "&"))):
-            current.append(line)  # wrapped bullet line
-            continue
-        flush()
-        if section in ("experience", "projects", "leadership", "volunteer") and len(line) < 120:
-            role = line
-            m = DATE_RE.search(line)
-            date = m.group(0) if m else ""
-            if section == "projects":   # a project title line is useful evidence too
-                current = [line]
-            continue
-        current = [line]
-    flush()
-
-    # Drop exact duplicates (same doc uploaded twice, repeated lines).
-    seen, unique = set(), []
-    for c in chunks:
-        if c.id not in seen:
-            seen.add(c.id)
-            unique.append(c)
-    return unique
+    """Pick the chunker for this document type and run it."""
+    return CHUNKERS[classify_document(text, source_doc)](text, source_doc)
 
 
 def ingest(data: bytes, filename: str) -> list[Chunk]:
