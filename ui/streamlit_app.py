@@ -35,6 +35,9 @@ with st.sidebar:
     st.subheader("Your details")
     name = st.text_input("Full name", ss.get("name", ""))
     contact = st.text_input("Contact line", ss.get("contact", ""), placeholder="email | phone | city | LinkedIn")
+    if name != ss.get("name", "") or contact != ss.get("contact", ""):
+        ss.pop("resume", None)
+        ss.pop("letter", None)
     ss.name, ss.contact = name, contact
 
     st.subheader("Template")
@@ -48,7 +51,7 @@ with st.sidebar:
         shutil.rmtree(ss.workdir, ignore_errors=True)
         ss.workdir = Path(tempfile.mkdtemp(prefix="jobapp_"))
         ss.upload_key = uuid.uuid4().hex
-        for k in ("reqs", "matches", "cov", "resume", "letter"):
+        for k in ("reqs", "matches", "cov", "resume", "letter", "analyzed_posting"):
             ss.pop(k, None)
         st.rerun()
 
@@ -64,9 +67,21 @@ with tab1:
                              type=["pdf", "docx", "txt", "md"], accept_multiple_files=True,
                              key=ss.upload_key)
     if st.button("Add to my profile", type="primary", disabled=not files):
+        added, problems = 0, []
         with st.spinner("Reading and indexing..."):
-            n = pipeline.add_documents(store, [(f.getvalue(), f.name) for f in files])
-        st.success(f"Added {n} new pieces of experience.")
+            for f in files:
+                try:
+                    added += pipeline.add_documents(store, [(f.getvalue(), f.name)])
+                except Exception as exc:
+                    problems.append(f"{f.name}: {exc}")
+        if added:
+            for key in ("reqs", "matches", "cov", "resume", "letter", "analyzed_posting"):
+                ss.pop(key, None)
+            st.success(f"Added {added} new pieces of experience. Run the job match again to use them.")
+        elif not problems:
+            st.info("These documents are already in your profile, or contain no extractable experience.")
+        for problem in problems:
+            st.warning(problem)
     chunks = store.all_chunks()
     if chunks:
         st.subheader(f"Your experience ({len(chunks)} pieces)")
@@ -76,9 +91,14 @@ with tab1:
 # ---------------- 2. job match ----------------
 with tab2:
     posting = st.text_area("Paste the job posting", height=250, key="posting")
+    if "matches" in ss and posting != ss.get("analyzed_posting"):
+        for key in ("reqs", "matches", "cov", "resume", "letter", "analyzed_posting"):
+            ss.pop(key, None)
+        st.info("Posting changed. Run Analyze again to refresh the match.")
     if st.button("Analyze", type="primary", disabled=not posting or store.count() == 0):
         with st.spinner("Reading the posting and searching your experience..."):
             ss.reqs, ss.matches, ss.cov = pipeline.analyze(store, posting)
+        ss.analyzed_posting = posting
         ss.pop("resume", None)
         ss.pop("letter", None)
     if store.count() == 0:
@@ -97,7 +117,7 @@ with tab2:
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
         if cov["gaps"]:
             st.warning("**Not found in your documents:** " + ", ".join(cov["gaps"]) +
-                       ". The assistant will not claim these. Add a document if you do have this experience.")
+                       ". Review the final draft for unsupported claims. Add a document if you do have this experience.")
 
 # ---------------- 3. outputs ----------------
 with tab3:
