@@ -6,8 +6,8 @@ Every bullet in the output comes from your own documents. The app shows which re
 
 ## How it works
 
-1. **Ingest.** We read PDF, DOCX, TXT and MD files. We split them into small pieces, one bullet or project each.
-2. **Index.** We embed each piece and store it in Chroma.
+1. **Ingest.** We read PDF, DOCX, TXT and MD files. We find the document type (CV, project report, README) and split it into small pieces: one bullet or one paragraph each, with its section and role.
+2. **Index.** We embed each piece on the server with a small local model (BAAI/bge-small-en-v1.5) and store it in FAISS, in a folder for your session.
 3. **Extract.** The LLM reads the job posting and lists the requirements and tools.
 4. **Match.** For each requirement, we search for the best pieces of evidence. Tools like "SQL" are also checked by exact word match.
 5. **Gap analysis.** Requirements with no good evidence are shown as gaps.
@@ -20,9 +20,11 @@ Every bullet in the output comes from your own documents. The app shows which re
 app/
   schemas.py     data contracts (agree on these first)
   config.py      settings from .env
-  llm.py         LLM + embedding calls (only file that talks to the API)
-  ingest.py      read files, split into chunks          (Person A)
-  store.py       Chroma or in-memory vector store         (Person A)
+  llm.py         LLM calls (only file that talks to the LLM API)
+  ingest.py      read files, clean text, find document type  (Person A)
+  chunkers.py    one chunker per document type             (Person A)
+  embeddings.py  text -> vectors, local model              (Person A)
+  store.py       FAISS vector store, one folder per session (Person A)
   match.py       evidence search + gap analysis           (Person A)
   extract.py     job posting -> requirements              (Person B)
   generate.py    resume + cover letter, grounding check   (Person B)
@@ -101,7 +103,7 @@ Users can also upload their own .docx. We keep its page setup, fonts and styles,
 
 ## Privacy
 
-CVs hold personal data. Each browser session gets its own Chroma collection. The "Delete my documents" button clears it. Text is sent to the LLM provider for extraction, embedding and generation.
+CVs hold personal data. Your documents are read, embedded and stored on the server that runs the app. They are not sent to any API for this. Each browser session has its own folder. "Delete my documents" deletes it, and folders unused for 24 hours are deleted automatically. Only the job posting and the pieces of your experience that match it (up to 30, plus education) are sent to the LLM to write the resume and cover letter.
 
 ## Future work
 

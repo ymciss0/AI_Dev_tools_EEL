@@ -1,0 +1,28 @@
+Alex Kim
+alex.kim@example.com | Seattle, WA | github.com/alex-kim-example
+
+SUMMARY
+Backend engineer with 5 years of experience building APIs and cloud infrastructure.
+
+EXPERIENCE
+Software Engineer, Contoso Cloud — 2022 - 2025
+- Built REST APIs in Go and Python serving 2 million requests per day
+- Containerized services with Docker and deployed them on Kubernetes (EKS) on AWS
+- Wrote Terraform modules to provision AWS infrastructure for 15 services
+- Set up CI/CD pipelines with GitHub Actions, cutting deploy time from 40 to 8 minutes
+- Worked in two-week Scrum sprints with product managers and designers
+- Tuned PostgreSQL queries and indexes, reducing p95 latency by 35%
+
+Junior Developer, Fabrikam Web — 2020 - 2022
+- Built internal dashboards in React and TypeScript
+- Wrote ETL jobs in Python to load partner data into PostgreSQL every night
+
+PROJECTS
+Log Search CLI
+- Wrote an open-source Rust command-line tool to search JSON logs, 300 GitHub stars
+
+EDUCATION
+BS in Computer Science, Example Tech, 2020
+
+SKILLS
+Go, Python, SQL, PostgreSQL, Docker, Kubernetes, AWS, Terraform, GitHub Actions, React, TypeScript, Linux

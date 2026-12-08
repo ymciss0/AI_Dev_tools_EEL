@@ -109,7 +109,9 @@ def test_gaps_match_answer_key():
     store = MemoryStore("gaps")
     pipeline.add_documents(store, [((DATA / "sample_cv.txt").read_bytes(), "sample_cv.txt")])
     expected = {
-        "job_posting_mle.txt": {"kubernetes", "terraform", "MLflow or similar experiment tracking", "Terraform"},
+        # mlflow: tools need an exact mention, and the CV never names MLflow.
+        "job_posting_mle.txt": {"kubernetes", "terraform", "mlflow", "MLflow or similar experiment tracking",
+                                "Terraform"},
         "job_posting_pm.txt": {"Experience writing product requirements and user stories", "figma",
                                "mixpanel", "amplitude", "Experience with Mixpanel or Amplitude",
                                "Experience with Figma"},

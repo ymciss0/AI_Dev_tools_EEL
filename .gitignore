@@ -7,6 +7,12 @@ __pycache__/
 *.pyc
 .pytest_cache/
 
+# Real documents (CVs, reports...). Never commit them. Use sample_data/ for fictional test files.
+private_data/
+
+# Vector store: one folder per user session, holds their documents. Never commit.
+.vectorstore/
+
 # App output and local vector DB
 outputs/
 chroma_data/
