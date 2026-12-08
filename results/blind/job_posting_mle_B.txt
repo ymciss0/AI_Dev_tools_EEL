@@ -1,0 +1,30 @@
+Jordan Rivera
+jordan.rivera@example.com
+
+SUMMARY
+Candidate for Machine Learning Engineer with experience in python, r, sql, airflow, aws.
+
+EXPERIENCE
+Data Scientist, Northwind Insurance, 2021 - 2024
+- Built and deployed GLM pricing models in Python and SQL used for 40,000+ policies per year
+- Automated external data pipelines with Airflow, cutting manual work by 10 hours per week
+- Mentored a junior analyst on an NLP project to classify claim notes
+- Designed A/B tests with the product team to measure the impact of a new quote flow
+
+Data Analyst Intern, Contoso Retail, 2020
+- Wrote SQL queries to build weekly sales reports
+- Analyzed customer churn with pandas and presented findings to the marketing director
+
+Restaurant Review Sentiment App
+- Fine-tuned a BERT model with PyTorch to classify restaurant reviews, reaching 91% accuracy
+- Deployed the model as a Streamlit app in Docker on AWS
+
+User Research Survey Analysis
+- Ran a survey of 300 students on study tools and turned results into product recommendations
+
+SKILLS
+python, r, sql, airflow, aws, docker, git, jira, tableau, pandas, scikit-learn, pytorch, nlp, a/b testing, machine learning, user research, streamlit
+
+EDUCATION
+MS in Data Science, Example University, 2026
+BS in Mathematics, minor in Computer Science, State University, 2020

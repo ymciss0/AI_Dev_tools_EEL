@@ -3,12 +3,12 @@ import re
 
 from app import rerank
 from app import config
-from app.extract import find_terms
+from app.extract import find_terms, mentions, or_groups
 from app.schemas import Chunk, Match, Requirements
 
 
 def _mentions(term: str, text: str) -> bool:
-    return re.search(r"(?<![a-z0-9])" + re.escape(term.lower()) + r"(?![a-z0-9])", text.lower()) is not None
+    return mentions(term, text)   # alias-aware: "A/B tests" counts as "a/b testing"
 
 
 def match_requirements(reqs: Requirements, store, k: int | None = None,
@@ -35,7 +35,9 @@ def match_requirements(reqs: Requirements, store, k: int | None = None,
         terms = [text] if kind == "tool" else find_terms(text)
         literal = []
         if terms:
-            literal = [c for c in all_chunks if all(_mentions(t, c.text) for t in terms)]
+            # "PyTorch or TensorFlow" needs any one tool; "Docker and Kubernetes" needs all.
+            need = any if (kind != "tool" and re.search(r"\bor\b", text.lower())) else all
+            literal = [c for c in all_chunks if need(_mentions(t, c.text) for t in terms)]
         if literal:
             # Put exact mentions first, then the similarity hits.
             ids = {c.id for c in literal}
@@ -45,6 +47,14 @@ def match_requirements(reqs: Requirements, store, k: int | None = None,
         best = max(scores) if scores else 0.0
         results.append(Match(requirement=text, kind=kind, chunks=chunks, scores=scores,
                              score=best, covered=bool(literal) or (kind != "tool" and best >= threshold)))
+    # A tool is not a gap if the posting lists it as an alternative to one you have
+    # ("AWS, GCP, or Azure": having AWS means GCP and Azure are not gaps).
+    covered_tools = {m.requirement.lower() for m in results if m.kind == "tool" and m.covered}
+    for group in or_groups(reqs):
+        if covered_tools & set(group):
+            for m in results:
+                if m.kind == "tool" and not m.covered and m.requirement.lower() in group:
+                    m.covered = True
     return results
 
 

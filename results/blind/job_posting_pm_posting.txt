@@ -1,0 +1,18 @@
+Associate Product Manager, Data Products
+Fabrikam Analytics
+
+About the role
+You will work with engineering and data science to ship data-driven features to our customers.
+
+Requirements
+- 2+ years working with data, analytics, or machine learning teams
+- Experience running A/B tests and making decisions from the results
+- Strong SQL skills
+- Experience writing product requirements and user stories
+- Ability to present findings to non-technical stakeholders
+- Experience working in Agile teams
+
+Nice to have
+- Experience with Mixpanel or Amplitude
+- Experience with Figma
+- User research experience

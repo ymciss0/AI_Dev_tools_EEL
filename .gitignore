@@ -1,13 +1,22 @@
-# Python
+# Secrets - never upload
+.env
+
+# Local Python environment and caches
+.venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-
-# Secrets
-.env
 
 # Real documents (CVs, reports...). Never commit them. Use sample_data/ for fictional test files.
 private_data/
 
 # Vector store: one folder per user session, holds their documents. Never commit.
 .vectorstore/
+
+# App output and local vector DB
+outputs/
+chroma_data/
+*.docx.tmp
+
+# Mac
+.DS_Store
