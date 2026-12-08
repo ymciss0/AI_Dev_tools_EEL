@@ -277,20 +277,156 @@ def chunk_cv(text: str, source_doc: str) -> list[Chunk]:
     return dedupe(chunks)
 
 
+# ---------- Reports, READMEs, generic text ----------
+
+MAX_WORDS = 120            # a longer paragraph is split on sentence ends
+PARAGRAPH_MIN_WORDS = 40   # PDFs have no blank lines: a sentence end after 40+ words ends the chunk
+
+MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")                    # ![badge](url) -> ""
+MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]*\)")                     # [text](url) -> text
+MD_EMPHASIS_RE = re.compile(r"(\*\*|__|\*|`)(?=\S)(.+?)(?<=\S)\1")    # **x**, __x__, *x*, `x` -> x
+HTML_TAG_RE = re.compile(r"</?[a-zA-Z][^>]*>")                        # <img ...>, <br>
+SEASON_DATE_RE = re.compile(r"\b(spring|summer|fall|autumn|winter)\s+(19|20)\d{2}\b", re.I)
+SENTENCE_END_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\"])")
+NUMBER_RE = re.compile(r"[-+(]?[\d.,]+%?\)?")
+
+
+def clean_markdown(line: str) -> str:
+    """Keep the words, drop the markdown: badges, link URLs, **, `, HTML tags."""
+    line = MD_IMAGE_RE.sub("", line)
+    line = MD_LINK_RE.sub(r"\1", line)
+    line = HTML_TAG_RE.sub("", line)
+    prev = None
+    while prev != line:                      # nested, e.g. **`x`**
+        prev, line = line, MD_EMPHASIS_RE.sub(r"\2", line)
+    line = re.sub(r"^>\s?", "", line)        # > quote
+    return re.sub(r"\s+", " ", line).strip()
+
+
+def _table_rows(lines: list[str], doc_type: str) -> set[int]:
+    """Indexes of table lines in PDF text, to drop.
+
+    A PDF table comes out as short lines of labels and numbers
+    ("Rule-based 0.91 0.74 0.83"). A table block = consecutive lines that are
+    not sentences and have few lowercase words, with 2+ mostly-number lines.
+    The caption ("Table 1. ...") ends with a period, so it is kept.
+    """
+    def tableish(line):
+        if not line or line.endswith((".", "!", "?", ":")) or accept_heading(detect_heading(line), doc_type):
+            return False
+        words = [t for t in line.split() if any(ch.isalpha() for ch in t)]
+        return sum(w[0].islower() for w in words) <= 0.3 * len(words)
+
+    def numeric(line):
+        toks = line.split()
+        return sum(bool(NUMBER_RE.fullmatch(t)) for t in toks) >= max(2, len(toks) / 2)
+
+    out, block = set(), []
+    for i, line in enumerate(lines + [""]):
+        if tableish(line):
+            block.append(i)
+            continue
+        if sum(numeric(lines[j]) for j in block) >= 2:
+            out.update(block)
+        block = []
+    return out
+
+
+GENERIC_REPORT_WORDS = re.compile(r"\b(final|project|report|paper|thesis|assignment|homework|term)\b", re.I)
+
+
+def _find_date(text: str) -> str:
+    """"Fall 2025" if there is one, else the first year or date range."""
+    m = SEASON_DATE_RE.search(text) or DATE_RE.search(text)
+    return m.group(0) if m else ""
+
+
+def _course(line: str) -> str:
+    """'Applied Computer Vision — Final Project Report, Fall 2025' -> 'Applied Computer Vision'."""
+    line = SEASON_DATE_RE.sub("", DATE_RE.sub("", line)) if _find_date(line) else line
+    parts = [p.strip() for p in re.split(r"\s+[—–|-]\s+|,", line)]
+    return next((p for p in parts if p and not GENERIC_REPORT_WORDS.search(p)), "")
+
+
+def _front_matter(lines: list[str], doc_type: str) -> tuple[int, str, str]:
+    """A report's lines before its first heading: title, authors, course, date.
+
+    Returns (index of the first heading, role, date).
+    - Title: the first line, plus the next lines while they look like its
+      continuation (short, no comma, digit or @).
+    - Course: the first later line with a date ("Applied Computer Vision —
+      Final Project Report, Fall 2025"), without the date and generic words.
+    - Role = "Title (Course)". Date = "Fall 2025" or any year found there.
+    Authors are not kept.
+    """
+    first = next((i for i, l in enumerate(lines) if accept_heading(detect_heading(l), doc_type)), None)
+    front = [l for l in lines[:first or 0] if l]
+    if not front:
+        return 0, "", ""
+    title = [front[0]]
+    for line in front[1:3]:
+        if (title[-1].endswith((".", "!", "?")) or len(line.split()) > 8
+                or re.search(r"[,@\d]", line)):
+            break
+        title.append(line)
+    rest = front[len(title):]
+    course = next((_course(l) for l in rest if _find_date(l)), "")
+    role = " ".join(title) + (f" ({course})" if course else "")
+    return first, role, _find_date(" ".join(front))
+
+
+def _readme_date(lines: list[str]) -> str:
+    """Date from a README's intro: the text before its first "## section"."""
+    intro, in_code = [], False
+    for line in lines:
+        if FENCE_RE.match(line):
+            in_code = not in_code
+            continue
+        h = detect_heading(line) if not in_code else None
+        if h and h.kind == "markdown" and h.level > 1:
+            break
+        if not in_code:
+            intro.append(line)
+    return _find_date(" ".join(intro))
+
+
+def _split_long(body: str) -> list[str]:
+    """Split a paragraph over MAX_WORDS into pieces on sentence ends."""
+    if len(body.split()) <= MAX_WORDS:
+        return [body]
+    parts, cur = [], []
+    for sentence in SENTENCE_END_RE.split(body):
+        if cur and len(" ".join(cur + [sentence]).split()) > MAX_WORDS:
+            parts.append(" ".join(cur))
+            cur = []
+        cur.append(sentence)
+    return parts + [" ".join(cur)]
+
+
 def chunk_sections(text: str, source_doc: str, doc_type: str) -> list[Chunk]:
     """Report, README or generic text: paragraphs under headings.
 
     - Headings set the section. An unknown sub-heading ("2.1 Pose estimation")
-      keeps its parent's section ("methods").
-    - Skipped sections (install, license, references...) and code blocks are dropped.
-    - A README's first "# Title" becomes the role of every chunk; the text
-      under it, before the first section, is the summary.
-    - Lines are joined into one chunk until a blank line, a bullet, or a
-      sentence end once the chunk has 40+ words (PDFs have no blank lines).
-    Step 2 will improve: size cap, markdown cleanup, tables, report title.
+      keeps its parent's section ("methods") and is added to the role
+      ("FormCheck: ... › Pose estimation").
+    - Skipped sections (install, license, references...), code blocks and
+      PDF table rows are dropped. Markdown symbols and badges are removed.
+    - Role = the document title: a README's first "# Title", or a report's
+      first line(s) plus its course: "FormCheck: ... (Applied Computer Vision)".
+      A report's front matter (title, authors, course) is not a chunk.
+    - Date on every chunk: from a report's front matter or a README's intro
+      ("Fall 2025", "Spring 2026", or a year).
+    - A README's text before its first section is the summary.
+    - Lines are joined until a blank line, a bullet, or a sentence end once
+      the chunk has PARAGRAPH_MIN_WORDS words. Chunks over MAX_WORDS are split.
     """
+    lines = [raw.strip() for raw in text.splitlines()]
+    start, title, date = _front_matter(lines, doc_type) if doc_type == "report" else (0, "", "")
+    if doc_type == "readme":
+        date = _readme_date(lines)
+    tables = _table_rows(lines, doc_type)
     chunks: list[Chunk] = []
-    section, role = "", ""
+    section, sub = "", ""
     parent_level = None            # level of the last real section heading
     current: list[str] = []
     in_code = False
@@ -298,18 +434,19 @@ def chunk_sections(text: str, source_doc: str, doc_type: str) -> list[Chunk]:
     def flush():
         nonlocal current
         body = " ".join(current).strip()
+        role = " › ".join(p for p in (title, sub) if p)
         if len(body) > 15 and section != "skip":
-            chunks.append(Chunk(id=_chunk_id(source_doc, body), text=body, source_doc=source_doc,
-                                section=section, role=role))
+            for part in _split_long(body):
+                chunks.append(Chunk(id=_chunk_id(source_doc, part), text=part, source_doc=source_doc,
+                                    section=section, role=role, date=date))
         current = []
 
-    for raw in text.splitlines():
-        line = raw.strip()
+    for i, line in enumerate(lines[start:], start):
         if FENCE_RE.match(line):
             flush()
             in_code = not in_code
             continue
-        if in_code:
+        if in_code or i in tables:
             continue
         if not line:
             flush()
@@ -318,19 +455,23 @@ def chunk_sections(text: str, source_doc: str, doc_type: str) -> list[Chunk]:
         sec = accept_heading(h, doc_type)
         if sec:
             flush()
-            if doc_type == "readme" and h.level == 1 and not role and not chunks:
-                role, section = h.title, "summary"      # README title
+            if doc_type == "readme" and h.level == 1 and not title and not chunks:
+                title, section = h.title, "summary"      # README title
             elif sec == "other" and parent_level is not None and h.level > parent_level:
-                pass                                     # sub-heading: keep parent section
+                sub = h.title                            # sub-heading: keep parent section
             else:
-                section, parent_level = sec, h.level
+                section, parent_level, sub = sec, h.level, ""
             continue
-        if BULLET_RE.match(line):
+        bullet = BULLET_RE.match(line)
+        line = clean_markdown(BULLET_RE.sub("", line) if bullet else line)
+        if not line:
+            continue                                     # a badge-only line
+        if bullet:
             flush()
-            current = [BULLET_RE.sub("", line)]
+            current = [line]
             continue
         current.append(line)
-        if line.endswith((".", "!", "?")) and len(" ".join(current).split()) >= 40:
+        if line.endswith((".", "!", "?")) and len(" ".join(current).split()) >= PARAGRAPH_MIN_WORDS:
             flush()
     flush()
     return dedupe(chunks)

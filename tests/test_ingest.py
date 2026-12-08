@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from app.chunkers import CV_SECTIONS, REPORT_SECTIONS, find_headings, section_for
+from app.chunkers import (CV_SECTIONS, MAX_WORDS, REPORT_SECTIONS, _course, clean_markdown,
+                          find_headings, section_for)
 from app.ingest import IngestError, chunk_text, classify_document, ingest, normalize_text, read_file
 
 DATA = Path(__file__).resolve().parent.parent / "sample_data"
@@ -195,16 +196,27 @@ def test_readme_chunks():
     chunks = ingest((DATA / "README_ecommerce_growth_analytics.md").read_bytes(), "README.md")
     assert {c.section for c in chunks} == {"summary", "methods", "results"}
     assert all(c.role == "ShopLens — E-Commerce Growth Analytics" for c in chunks)
+    assert all(c.date == "Spring 2026" for c in chunks)                     # from the intro
     text = " ".join(c.text for c in chunks)
     assert "pip install" not in text and "airflow standalone" not in text   # "Run it" skipped
     assert "raw CSVs" not in text                                           # code block dropped
 
 
-@pytest.mark.xfail(reason="step 2: badges and markdown symbols are not removed yet", strict=True)
 def test_readme_has_no_badges_or_markdown():
     chunks = ingest((DATA / "README_ecommerce_growth_analytics.md").read_bytes(), "README.md")
     text = " ".join(c.text for c in chunks)
     assert "img.shields.io" not in text and "**" not in text and "`" not in text
+    assert _chunk(chunks, "Ingest and clean").text.startswith("Ingest and clean (pipeline/clean.py)")
+
+
+@pytest.mark.parametrize("line,clean", [
+    ("![CI](https://x/y.svg) ![License](https://x/z.svg)", ""),
+    ("**Bold** and `code` and [a link](http://z)", "Bold and code and a link"),
+    ("> quoted **`nested`**", "quoted nested"),
+    ("snake_case_name and 2 * 3 * 4 stay", "snake_case_name and 2 * 3 * 4 stay"),
+])
+def test_clean_markdown(line, clean):
+    assert clean_markdown(line) == clean
 
 
 def test_report_chunks():
@@ -214,6 +226,38 @@ def test_report_chunks():
     assert _chunk(chunks, "MediaPipe Pose").section == "methods"   # under "2.1", keeps "methods"
     abstract = _chunk(chunks, "Poor form during squats")
     assert "98.1%" in abstract.text                               # not cut mid-sentence
+
+
+def test_report_title_date_and_subsections():
+    chunks = ingest((DATA / "report_formcheck_cv.pdf").read_bytes(), "report.pdf")
+    title = ("FormCheck: Real-Time Feedback on Leg Day Exercises with Pose Estimation"
+             " (Applied Computer Vision)")
+    assert all(c.role.startswith(title) for c in chunks)          # title on every chunk
+    assert all(c.date == "Fall 2025" for c in chunks)
+    assert _chunk(chunks, "MediaPipe Pose").role == title + " › Pose estimation"
+    assert _chunk(chunks, "Rep counting was accurate").role == title   # sub-heading ends at "3. Results"
+    text = " ".join(c.text for c in chunks)
+    assert "Musa Okafor" not in text                              # front matter is not a chunk
+    assert "0.91 0.74" not in text and "0.94 0.86" not in text    # table rows dropped
+    assert "Table 1. Form error detection" in text                # caption kept
+
+
+@pytest.mark.parametrize("line,course", [
+    ("Applied Computer Vision — Final Project Report, Fall 2025", "Applied Computer Vision"),
+    ("CS 231N | Spring 2024", "CS 231N"),
+    ("Final Project Report, 2023", ""),
+])
+def test_course_from_front_matter(line, course):
+    assert _course(line) == course
+
+
+def test_long_paragraph_is_split_on_sentences():
+    para = " ".join(f"Sentence {i} says something useful about the project here." for i in range(40))
+    chunks = chunk_text("# Notes\n\n" + para, "notes.txt")
+    assert len(chunks) > 1
+    assert all(len(c.text.split()) <= MAX_WORDS for c in chunks)
+    assert all(c.text.endswith(".") for c in chunks)              # cut between sentences
+    assert " ".join(c.text for c in chunks) == para               # nothing lost
 
 
 # ---------- 7. Errors ----------
