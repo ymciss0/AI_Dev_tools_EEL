@@ -24,8 +24,11 @@ SKIP_WORDS = ["reference", "bibliograph", "acknowledg", "appendix", "licen", "co
               "usage", "how to run", "run it", "running", "requirements", "structure",
               "table of contents", "contents", "citation", "cite", "contact"]
 
+# CVs drop much less: "Licenses & Certifications" must not match "licen".
+CV_SKIP_WORDS = ["reference", "contact"]
+
 CV_SECTIONS = [
-    ("skip",           SKIP_WORDS),
+    ("skip",           CV_SKIP_WORDS),
     ("projects",       ["project"]),
     ("leadership",     ["leadership"]),
     ("volunteer",      ["volunteer"]),
