@@ -2,7 +2,9 @@
 
 Upload your CV and other documents. Paste a job posting. Get a tailored resume and cover letter as Word or PDF.
 
-Every bullet in the output comes from your own documents. The app shows which requirements you cover and which ones you don't.
+Every resume bullet links to an item in your own documents. The app shows which
+requirements have evidence and which ones do not. Review each generated claim
+against its source before using it in an application.
 
 ## How it works
 
@@ -11,7 +13,9 @@ Every bullet in the output comes from your own documents. The app shows which re
 3. **Extract.** The LLM reads the job posting and lists the requirements and tools.
 4. **Match.** For each requirement, we search for the best pieces of evidence. Tools like "SQL" are also checked by exact word match.
 5. **Gap analysis.** Requirements with no good evidence are shown as gaps.
-6. **Generate.** The LLM rewrites the evidence into a resume. Each bullet must point to its source. We remove any bullet or skill we can't trace back.
+6. **Generate.** The LLM rewrites the evidence into a resume. Each bullet must
+   point to a source ID. The current validator rejects unknown IDs and skills
+   absent from the documents; it cannot fully verify every rewritten sentence.
 7. **Render.** We fill a built-in Jinja DOCX template with `docxtpl`; the exported
    resume links each bullet to its original claim in an evidence appendix.
    LibreOffice converts the DOCX to PDF.
@@ -49,6 +53,9 @@ docker compose up --build
 ```
 
 Open http://localhost:8501.
+Docker Compose waits for the Chroma health check before starting the app.
+The build includes only application files; local `.env` credentials and Chroma
+data are excluded from the image.
 
 ### Option 2: Local Python
 
@@ -112,8 +119,13 @@ terraform apply -var='allowed_cidr=YOUR_PUBLIC_IP/32' -var='openai_secret_arn=YO
 # terraform destroy -var='allowed_cidr=YOUR_PUBLIC_IP/32' -var='openai_secret_arn=YOUR_SECRET_ARN'
 ```
 
+Until PR #3 is merged, add `-var='repo_ref=oscar/part-c-ui-templates-deploy'`
+to deploy this Part C version. After the merge, the default `main` ref works.
+
 The app has no user authentication. Use synthetic sample documents for a public
-demo and tear down the VM and its Chroma volume after use.
+demo and tear down the VM and its Chroma volume after use. This single-VM HTTP
+setup is a classroom demo, not a public production service; it has no TLS or
+user sign-in.
 
 ## Evaluation
 

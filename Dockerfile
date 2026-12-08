@@ -9,7 +9,11 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+COPY app ./app
+COPY ui ./ui
+COPY scripts ./scripts
+COPY templates ./templates
+COPY sample_data ./sample_data
 RUN python scripts/make_templates.py
 
 ENV PYTHONPATH=/app PYTHONUNBUFFERED=1
