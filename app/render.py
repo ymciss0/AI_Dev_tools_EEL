@@ -1,9 +1,6 @@
-"""Person C: fill a Word template and convert it to PDF.
+"""Person C: render built-in docxtpl templates and convert to PDF.
 
-A template is any .docx file. We keep its page setup, header, footer,
-fonts and styles, clear the body, and write the content with these styles:
-Title, Subtitle, Heading 1, Heading 2, List Bullet, Normal.
-If a style is missing (e.g. a user's own file), we fall back to Normal.
+Each exported resume bullet links to a source entry in the evidence appendix.
 """
 import shutil
 import subprocess
@@ -11,83 +8,110 @@ import tempfile
 from pathlib import Path
 
 import docx
-from docx.enum.text import WD_TAB_ALIGNMENT
+from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
+from docxtpl import DocxTemplate
 
-from app.schemas import CoverLetterJSON, ResumeJSON
+from app.schemas import Chunk, CoverLetterJSON, ResumeJSON
 
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
 
 
 def list_templates(kind: str = "resume") -> list[Path]:
+    if kind not in ("resume", "cover"):
+        raise ValueError("Unknown built-in template type")
+    # The original repository contained blank style-only files. Rebuild them
+    # when a developer runs the UI locally without rebuilding the Docker image.
+    files = sorted(TEMPLATE_DIR.glob(f"{kind}_*.docx"))
+    if not files or not any("{{ name }}" in p.text for p in docx.Document(files[0]).paragraphs):
+        from scripts.make_templates import build_templates
+        build_templates()
     return sorted(TEMPLATE_DIR.glob(f"{kind}_*.docx"))
 
 
-def _open_clean(template: str | Path):
-    d = docx.Document(str(template))
-    body = d.element.body
-    for el in list(body):
-        if el.tag != qn("w:sectPr"):
-            body.remove(el)
-    return d
+def _bookmark(paragraph, name: str, index: int) -> None:
+    start = OxmlElement("w:bookmarkStart")
+    start.set(qn("w:id"), str(index))
+    start.set(qn("w:name"), name)
+    end = OxmlElement("w:bookmarkEnd")
+    end.set(qn("w:id"), str(index))
+    paragraph._p.insert(0, start)
+    paragraph._p.append(end)
 
 
-def _para(d, text: str, style: str, fallback_prefix: str = ""):
-    try:
-        return d.add_paragraph(text, style=style)
-    except KeyError:
-        p = d.add_paragraph(fallback_prefix + text)
-        if style in ("Title", "Heading 1", "Heading 2"):
-            for run in p.runs:
-                run.bold = True
-        return p
+def _internal_link(paragraph, label: str, anchor: str) -> None:
+    link = OxmlElement("w:hyperlink")
+    link.set(qn("w:anchor"), anchor)
+    run = OxmlElement("w:r")
+    props = OxmlElement("w:rPr")
+    color = OxmlElement("w:color")
+    color.set(qn("w:val"), "0F766E")
+    props.append(color)
+    run.append(props)
+    value = OxmlElement("w:t")
+    value.text = label
+    run.append(value)
+    link.append(run)
+    paragraph._p.append(link)
 
 
-def _content_width(d):
-    s = d.sections[0]
-    return s.page_width - s.left_margin - s.right_margin
+def _link_sources(out: Path, refs: dict[str, str]) -> None:
+    d = docx.Document(out)
+    anchors = {ref: f"evidence_{ref}" for ref in refs.values()}
+    for p in d.paragraphs:
+        content = p.text
+        for ref, anchor in anchors.items():
+            token = f"[{ref}]"
+            if token not in content:
+                continue
+            if content.startswith(token):  # appendix entry
+                _bookmark(p, anchor, int(ref[1:]))
+            else:
+                before, after = content.split(token, 1)
+                p.text = before
+                _internal_link(p, token, anchor)
+                if after:
+                    p.add_run(after)
+            break
+    d.save(out)
 
 
-def render_resume(r: ResumeJSON, template: str | Path, out_path: str | Path) -> Path:
-    d = _open_clean(template)
-    _para(d, r.name or "Your Name", "Title")
-    if r.contact:
-        _para(d, r.contact, "Subtitle")
-    if r.summary:
-        _para(d, "Summary", "Heading 1")
-        _para(d, r.summary, "Normal")
-    if r.experience:
-        _para(d, "Experience", "Heading 1")
-        for e in r.experience:
-            head = e.role + (f" — {e.org}" if e.org else "")
-            p = _para(d, head + (f"\t{e.dates}" if e.dates else ""), "Heading 2")
-            p.paragraph_format.tab_stops.add_tab_stop(_content_width(d), WD_TAB_ALIGNMENT.RIGHT)
-            for b in e.bullets:
-                _para(d, b.text, "List Bullet", fallback_prefix="• ")
-    if r.skills:
-        _para(d, "Skills", "Heading 1")
-        _para(d, ", ".join(r.skills), "Normal")
-    if r.education:
-        _para(d, "Education", "Heading 1")
-        for line in r.education:
-            _para(d, line, "Normal")
+def render_resume(r: ResumeJSON, template: str | Path, out_path: str | Path,
+                  sources: dict[str, Chunk] | None = None) -> Path:
+    source_ids = list(dict.fromkeys(b.source_id for job in r.experience for b in job.bullets))
+    refs = {source_id: f"S{i}" for i, source_id in enumerate(source_ids, 1)}
+    evidence = sources or {}
+    jobs = [
+        {"role": e.role, "org": e.org, "dates": e.dates,
+         "bullets": [{"text": b.text, "ref": refs[b.source_id]} for b in e.bullets]}
+        for e in r.experience
+    ]
+    source_rows = [
+        {"ref": ref, "source_doc": evidence[id_].source_doc if id_ in evidence else id_,
+         "role": evidence[id_].role if id_ in evidence else "",
+         "date": evidence[id_].date if id_ in evidence else "",
+         "text": evidence[id_].text if id_ in evidence else "Source text unavailable"}
+        for id_, ref in refs.items()
+    ]
     out = Path(out_path)
-    d.save(str(out))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    doc = DocxTemplate(str(template))
+    doc.render({"name": r.name or "Your Name", "contact": r.contact,
+                "summary": r.summary, "experience": jobs, "skills": ", ".join(r.skills),
+                "education": r.education, "sources": source_rows})
+    doc.save(str(out))
+    _link_sources(out, refs)
     return out
 
 
 def render_cover_letter(c: CoverLetterJSON, template: str | Path, out_path: str | Path) -> Path:
-    d = _open_clean(template)
-    _para(d, c.name or "Your Name", "Title")
-    if c.contact:
-        _para(d, c.contact, "Subtitle")
-    _para(d, f"Dear {c.recipient or 'Hiring Manager'},", "Normal")
-    for para in c.paragraphs:
-        _para(d, para, "Normal")
-    _para(d, c.closing or "Sincerely,", "Normal")
-    _para(d, c.name, "Normal")
     out = Path(out_path)
-    d.save(str(out))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    doc = DocxTemplate(str(template))
+    doc.render({"name": c.name or "Your Name", "contact": c.contact,
+                "recipient": c.recipient or "Hiring Manager", "paragraphs": c.paragraphs,
+                "closing": c.closing or "Sincerely,"})
+    doc.save(str(out))
     return out
 
 
@@ -101,4 +125,7 @@ def to_pdf(docx_path: str | Path, timeout: int = 90) -> Path:
         subprocess.run([soffice, f"-env:UserInstallation=file://{profile}", "--headless",
                         "--convert-to", "pdf", "--outdir", str(src.parent), str(src)],
                        check=True, capture_output=True, timeout=timeout)
-    return src.with_suffix(".pdf")
+    pdf = src.with_suffix(".pdf")
+    if not pdf.is_file():
+        raise RuntimeError("LibreOffice exited without creating a PDF")
+    return pdf

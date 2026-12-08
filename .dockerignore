@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+!.env.example
+.venv
+.vectorstore
+chroma_data
+.chroma
+private_data
+outputs
+**/__pycache__
+**/*.py[cod]
+.pytest_cache
+terraform/.terraform
+terraform/*.tfstate*
+terraform/*.tfvars
