@@ -21,11 +21,10 @@ EMBED_MODEL = _get("EMBED_MODEL", "text-embedding-3-small" if EMBED_PROVIDER == 
                    else "BAAI/bge-small-en-v1.5")
 FASTEMBED_CACHE_PATH = _get("FASTEMBED_CACHE_PATH", os.path.expanduser("~/.cache/fastembed"))
 
-# Vector DB. If CHROMA_HOST is set we use the Chroma server (docker compose).
-# Otherwise: local Chroma if installed, else a simple in-memory store.
-CHROMA_HOST = _get("CHROMA_HOST")
-CHROMA_PORT = int(_get("CHROMA_PORT", "8000"))
-CHROMA_PATH = _get("CHROMA_PATH", ".chroma")
+# Vector store (app/store.py): FAISS, one folder per browser session under STORE_DIR.
+# Folders not used for STORE_TTL_HOURS are deleted (privacy).
+STORE_DIR = _get("STORE_DIR", ".vectorstore")
+STORE_TTL_HOURS = float(_get("STORE_TTL_HOURS", "24"))
 
 TOP_K = int(_get("TOP_K", "3"))
 # Similarity needed to call a requirement "covered". Depends on the embedding model
