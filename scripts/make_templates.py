@@ -1,9 +1,4 @@
-"""Build the default template library in templates/.
-
-Run: python scripts/make_templates.py
-To add a template, copy a function below and change fonts, sizes, colors, margins.
-Users can also upload their own .docx in the UI.
-"""
+"""Build three built-in resume and two cover-letter docxtpl templates."""
 from pathlib import Path
 
 import docx
@@ -84,8 +79,61 @@ TEMPLATES = {
     "cover_modern.docx": dict(font="Calibri", body_pt=11, margin_in=1.0, accent="0F766E", center_header=False, ruled=False),
 }
 
-if __name__ == "__main__":
+
+def _resume_body(d):
+    d.add_paragraph("{%p if summary %}")
+    d.add_paragraph("Summary", style="Heading 1")
+    d.add_paragraph("{{ summary }}")
+    d.add_paragraph("{%p endif %}")
+    d.add_paragraph("{%p if experience %}")
+    d.add_paragraph("Experience", style="Heading 1")
+    d.add_paragraph("{%p for job in experience %}")
+    d.add_paragraph("{{ job.role }}{% if job.org %} — {{ job.org }}{% endif %}{% if job.dates %} | {{ job.dates }}{% endif %}", style="Heading 2")
+    d.add_paragraph("{%p for bullet in job.bullets %}")
+    d.add_paragraph("{{ bullet.text }} [{{ bullet.ref }}]", style="List Bullet")
+    d.add_paragraph("{%p endfor %}")
+    d.add_paragraph("{%p endfor %}")
+    d.add_paragraph("{%p endif %}")
+    d.add_paragraph("{%p if skills %}")
+    d.add_paragraph("Skills", style="Heading 1")
+    d.add_paragraph("{{ skills }}")
+    d.add_paragraph("{%p endif %}")
+    d.add_paragraph("{%p if education %}")
+    d.add_paragraph("Education", style="Heading 1")
+    d.add_paragraph("{%p for line in education %}")
+    d.add_paragraph("{{ line }}")
+    d.add_paragraph("{%p endfor %}")
+    d.add_paragraph("{%p endif %}")
+    d.add_paragraph("{%p if sources %}")
+    d.add_paragraph("Evidence sources", style="Heading 1")
+    d.add_paragraph("{%p for source in sources %}")
+    d.add_paragraph("[{{ source.ref }}] {{ source.source_doc }} | {{ source.role }} | {{ source.date }}")
+    d.add_paragraph("Original: {{ source.text }}")
+    d.add_paragraph("{%p endfor %}")
+    d.add_paragraph("{%p endif %}")
+
+
+def _cover_body(d):
+    d.add_paragraph("Dear {{ recipient }},")
+    d.add_paragraph("{%p for paragraph in paragraphs %}")
+    d.add_paragraph("{{ paragraph }}")
+    d.add_paragraph("{%p endfor %}")
+    d.add_paragraph("{{ closing }}")
+    d.add_paragraph("{{ name }}")
+
+
+def build_templates():
     OUT.mkdir(exist_ok=True)
     for fname, opts in TEMPLATES.items():
-        _base(**opts).save(OUT / fname)
+        d = _base(**opts)
+        d.add_paragraph("{{ name }}", style="Title")
+        d.add_paragraph("{%p if contact %}")
+        d.add_paragraph("{{ contact }}", style="Subtitle")
+        d.add_paragraph("{%p endif %}")
+        (_resume_body if fname.startswith("resume_") else _cover_body)(d)
+        d.save(OUT / fname)
         print("wrote", OUT / fname)
+
+
+if __name__ == "__main__":
+    build_templates()
