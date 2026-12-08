@@ -3,6 +3,7 @@
 Run: streamlit run ui/streamlit_app.py
 """
 import sys
+import shutil
 import tempfile
 import uuid
 from pathlib import Path
@@ -23,6 +24,7 @@ if "session_id" not in ss:
     ss.session_id = "u_" + uuid.uuid4().hex[:12]
     ss.store = get_store(ss.session_id)
     ss.workdir = Path(tempfile.mkdtemp(prefix="jobapp_"))
+    ss.upload_key = uuid.uuid4().hex
 store = ss.store
 
 # ---------------- sidebar ----------------
@@ -37,31 +39,30 @@ with st.sidebar:
 
     st.subheader("Template")
     choices = {p.stem.replace("resume_", "").title(): p for p in render.list_templates("resume")}
-    own = st.file_uploader("Or upload your own .docx template", type=["docx"], key="tpl")
-    if own:
-        p = ss.workdir / "user_template.docx"
-        p.write_bytes(own.getvalue())
-        choices = {"My template": p, **choices}
     template = choices[st.selectbox("Resume template", list(choices))]
     covers = {p.stem.replace("cover_", "").title(): p for p in render.list_templates("cover")}
     cover_template = covers[st.selectbox("Cover letter template", list(covers))]
 
     if st.button("🗑️ Delete my documents"):
         store.reset()
+        shutil.rmtree(ss.workdir, ignore_errors=True)
+        ss.workdir = Path(tempfile.mkdtemp(prefix="jobapp_"))
+        ss.upload_key = uuid.uuid4().hex
         for k in ("reqs", "matches", "cov", "resume", "letter"):
             ss.pop(k, None)
         st.rerun()
 
 st.title("📄 Job Application Assistant")
-st.caption("Upload your documents, paste a job posting, get a tailored resume and cover letter. "
-           "Every line comes from your own documents.")
+st.caption("Upload documents, compare evidence with a job posting, and export a tailored draft. "
+           "Check every claim before applying.")
 
 tab1, tab2, tab3 = st.tabs(["1 · Your documents", "2 · Job match", "3 · Resume & cover letter"])
 
 # ---------------- 1. documents ----------------
 with tab1:
     files = st.file_uploader("CV, coursework, project write-ups (PDF, DOCX, TXT, MD)",
-                             type=["pdf", "docx", "txt", "md"], accept_multiple_files=True)
+                             type=["pdf", "docx", "txt", "md"], accept_multiple_files=True,
+                             key=ss.upload_key)
     if st.button("Add to my profile", type="primary", disabled=not files):
         with st.spinner("Reading and indexing..."):
             n = pipeline.add_documents(store, [(f.getvalue(), f.name) for f in files])
@@ -70,7 +71,7 @@ with tab1:
     if chunks:
         st.subheader(f"Your experience ({len(chunks)} pieces)")
         st.dataframe(pd.DataFrame([c.model_dump() for c in chunks])[["section", "role", "text", "source_doc", "id"]],
-                     use_container_width=True, hide_index=True)
+                     width="stretch", hide_index=True)
 
 # ---------------- 2. job match ----------------
 with tab2:
@@ -93,7 +94,7 @@ with tab2:
                  "Type": m.kind.replace("_", " "), "Score": round(m.score, 2),
                  "Best evidence": m.chunks[0].text if (m.chunks and m.covered) else "—"}
                 for m in ss.matches]
-        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
         if cov["gaps"]:
             st.warning("**Not found in your documents:** " + ", ".join(cov["gaps"]) +
                        ". The assistant will not claim these. Add a document if you do have this experience.")
@@ -111,9 +112,8 @@ with tab3:
             with st.spinner("Writing your cover letter..."):
                 ss.letter = pipeline.build_cover_letter(store, ss.reqs, ss.matches, name, contact)
 
-        @st.cache_data(show_spinner="Making PDF...")
         def pdf_bytes(docx_bytes: bytes) -> bytes:
-            # Cached on content, so the PDF is only rebuilt when the document changes.
+            # Do not cache CV/PDF bytes in a process-wide cache after deletion.
             with tempfile.TemporaryDirectory() as tmp:
                 p = Path(tmp) / "doc.docx"
                 p.write_bytes(docx_bytes)
@@ -139,14 +139,23 @@ with tab3:
             for w in ss.warnings:
                 st.warning(w)
             by_id = {c.id: c for c in store.all_chunks()}
+            ids = list(dict.fromkeys(b.source_id for e in res.experience for b in e.bullets))
+            citations = {source_id: f"S{i}" for i, source_id in enumerate(ids, 1)}
             st.markdown(f"**Summary.** {res.summary}")
             for e in res.experience:
                 st.markdown(f"**{e.role}**" + (f" — {e.org}" if e.org else "") + (f"  ·  _{e.dates}_" if e.dates else ""))
                 for b in e.bullets:
                     src = by_id.get(b.source_id)
-                    st.markdown(f"- {b.text}", help=f"Source ({src.source_doc}): {src.text}" if src else None)
+                    ref = citations[b.source_id]
+                    st.markdown(f"- {b.text} **[{ref}]**")
+                    with st.expander(f"View [{ref}] source"):
+                        if src:
+                            st.caption(f"{src.source_doc} · {src.role} · {src.date}")
+                            st.write(src.text)
+                        else:
+                            st.warning("Original source is no longer available.")
             st.markdown("**Skills.** " + ", ".join(res.skills))
-            out = render.render_resume(res, template, ss.workdir / "resume.docx")
+            out = render.render_resume(res, template, ss.workdir / "resume.docx", sources=by_id)
             downloads(out, "Resume")
 
         if "letter" in ss:
