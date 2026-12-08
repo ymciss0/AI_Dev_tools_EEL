@@ -162,18 +162,60 @@ def dedupe(chunks: list[Chunk]) -> list[Chunk]:
     return unique
 
 
+ROLE_SECTIONS = ("experience", "projects", "leadership", "volunteer")
+ROLE_SEP_RE = re.compile(r" [—–|] |, | at | @ ")   # "Data Scientist, Acme — 2021", "Analyst at Acme"
+MAX_HEADER_LINES = 3                               # company / title / dates on separate lines
+
+
+def _is_date_only(line: str) -> bool:
+    """'Jan 2021 - Present', '2020': the line is (almost) only a date."""
+    m = DATE_RE.search(line)
+    return bool(m) and len(line) - len(m.group(0)) <= 3
+
+
+def _role_headers(lines: list[str]) -> set[int]:
+    """Indexes of lines that form an entry header just before a bullet list.
+
+    A header = 1 to 3 short lines (not a bullet, a heading or a sentence), directly
+    followed by a bullet (no blank line between). Example:
+        Northwind Insurance            <- header
+        Data Scientist | 2021 - 2024   <- header
+        - Built pricing models...
+    """
+    out = set()
+    for i, line in enumerate(lines):
+        if not BULLET_RE.match(line):
+            continue
+        j = i - 1
+        while (j >= 0 and i - j <= MAX_HEADER_LINES and lines[j] and len(lines[j]) < 120
+               and not lines[j].endswith(".")   # a sentence, not a title line
+               and not BULLET_RE.match(lines[j]) and not accept_heading(detect_heading(lines[j]), "cv")):
+            out.add(j)
+            j -= 1
+    return out
+
+
 def chunk_cv(text: str, source_doc: str) -> list[Chunk]:
     """CV: one chunk per bullet, with section, role and date.
 
     Rules (simple on purpose, improve as needed):
     - A heading (see accept_heading) starts a new section.
     - A bullet line starts a new chunk. Wrapped lines are joined to it.
-    - A non-bullet line in experience/projects is treated as the role line.
+    - Role = the 1-3 lines just before a bullet list (joined with " | "), when
+      we are in an experience/projects-like section, OR the lines contain a
+      date or a separator ("—", "|", ",", " at "), OR it is a short title.
+      So roles are found even when headings are missing or unknown.
+    - In experience-like sections a line with a date is also a role
+      (an entry described by a paragraph instead of bullets).
+    - Outside those sections, a plain text line ends the current role.
     - Other long lines become their own chunk.
     """
+    lines = [raw.strip() for raw in text.splitlines()]
+    headers = _role_headers(lines)
     chunks: list[Chunk] = []
     section, role, date = "", "", ""
     current: list[str] = []
+    header: list[str] = []
 
     def flush():
         nonlocal current
@@ -183,8 +225,13 @@ def chunk_cv(text: str, source_doc: str) -> list[Chunk]:
                                 section=section, role=role, date=date))
         current = []
 
-    for raw in text.splitlines():
-        line = raw.strip()
+    def set_role(text: str):
+        nonlocal role, date
+        role = text
+        m = DATE_RE.search(text)
+        date = m.group(0) if m else ""
+
+    for i, line in enumerate(lines):
         if not line:
             flush()
             continue
@@ -192,6 +239,7 @@ def chunk_cv(text: str, source_doc: str) -> list[Chunk]:
         if sec:
             flush()
             section, role, date = sec, "", ""
+            header = []
             continue
         if BULLET_RE.match(line):
             flush()
@@ -201,13 +249,25 @@ def chunk_cv(text: str, source_doc: str) -> list[Chunk]:
             current.append(line)  # wrapped bullet line
             continue
         flush()
-        if section in ("experience", "projects", "leadership", "volunteer") and len(line) < 120:
-            role = line
-            m = DATE_RE.search(line)
-            date = m.group(0) if m else ""
-            if section == "projects":   # a project title line is useful evidence too
-                current = [line]
+        if i in headers:
+            header.append(line)
+            if i + 1 < len(lines) and BULLET_RE.match(lines[i + 1]):   # last header line
+                block = " | ".join(header)
+                if (section in ROLE_SECTIONS or DATE_RE.search(block) or ROLE_SEP_RE.search(block)
+                        or (len(header) == 1 and _looks_like_title(block))):
+                    set_role(block)
+                    if section == "projects":   # a project title line is useful evidence too
+                        current = [block]
+                    header = []
+                    continue
+                current, header = [" ".join(header)], []   # not a role: keep as text
+                flush()
             continue
+        if section in ROLE_SECTIONS and len(line) < 120 and DATE_RE.search(line):
+            set_role(line)
+            continue
+        if section not in ROLE_SECTIONS:
+            role, date = "", ""
         current = [line]
     flush()
 

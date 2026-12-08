@@ -106,5 +106,26 @@ def chunk_text(text: str, source_doc: str) -> list[Chunk]:
     return CHUNKERS[classify_document(text, source_doc)](text, source_doc)
 
 
+class IngestError(ValueError):
+    """A file we can't use. The message is written for the user, so the UI can show it as is."""
+
+
+SUPPORTED = (".pdf", ".docx", ".txt", ".md", ".markdown")
+
+
 def ingest(data: bytes, filename: str) -> list[Chunk]:
-    return chunk_text(read_file(data, filename), source_doc=filename)
+    """Read one file and return its chunks. Raises IngestError with a clear message."""
+    ext = Path(filename).suffix.lower()
+    if ext not in SUPPORTED:
+        raise IngestError(f"{filename}: {ext or 'this'} files are not supported. Use PDF, DOCX, TXT or MD.")
+    try:
+        text = read_file(data, filename)
+    except Exception as e:
+        raise IngestError(f"{filename}: could not read the file. Is it damaged or password-protected?") from e
+    if not text.strip():
+        raise IngestError(f"{filename}: no text found. If it is a scanned PDF (an image), "
+                          "it isn't supported yet.")
+    chunks = chunk_text(text, filename)
+    if not chunks:
+        raise IngestError(f"{filename}: text found, but nothing long enough to use.")
+    return chunks
