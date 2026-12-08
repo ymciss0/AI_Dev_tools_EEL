@@ -1,0 +1,27 @@
+Jordan Rivera
+jordan.rivera@example.com
+
+SUMMARY
+Candidate for Associate Product Manager, Data Products with experience in python, r, sql, airflow, aws.
+
+EXPERIENCE
+Data Scientist, Northwind Insurance, 2021 - 2024
+- Designed A/B tests with the product team to measure the impact of a new quote flow
+- Built and deployed GLM pricing models in Python and SQL used for 40,000+ policies per year
+- Worked with product managers and engineers in an Agile team, tracking work in Jira
+- Built dashboards in Tableau to track model performance for business stakeholders
+- Mentored a junior analyst on an NLP project to classify claim notes
+
+Data Analyst Intern, Contoso Retail, 2020
+- Wrote SQL queries to build weekly sales reports
+- Analyzed customer churn with pandas and presented findings to the marketing director
+
+User Research Survey Analysis
+- Ran a survey of 300 students on study tools and turned results into product recommendations
+
+SKILLS
+python, r, sql, airflow, aws, docker, git, jira, tableau, pandas, scikit-learn, pytorch, nlp, a/b testing, machine learning, agile, user research
+
+EDUCATION
+MS in Data Science, Example University, 2026
+BS in Mathematics, minor in Computer Science, State University, 2020

@@ -27,4 +27,5 @@ def build_resume(store, reqs, matches, name="", contact=""):
 
 
 def build_cover_letter(store, reqs, matches, name="", contact=""):
-    return generate_cover_letter(reqs, matches, evidence_chunks(matches, store), name, contact)
+    return generate_cover_letter(reqs, matches, evidence_chunks(matches, store), name, contact,
+                                 all_chunks=store.all_chunks())
