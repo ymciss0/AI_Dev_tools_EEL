@@ -1,0 +1,575 @@
+{
+ "_about": "Answer key for the matching evaluation (Person A): which requirements each profile covers, and quotes of the chunks that prove it. Same format as Person B's eval_labels.json. Status: covered | partial | gap. Evidence = text found inside the relevant chunks. All CVs and projects are fictional. Run: python scripts/evaluate_matching.py",
+ "profiles": {
+  "data_scientist": {
+   "about": "Jordan Rivera: data scientist (CV) + an analytics project README + a computer vision report. Demo persona.",
+   "files": [
+    "sample_cv.pdf",
+    "README_ecommerce_growth_analytics.md",
+    "report_formcheck_cv.pdf"
+   ],
+   "postings": {
+    "job_posting_pm.txt": [
+     {
+      "requirement": "2+ years working with data, analytics, or machine learning teams",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "GLM pricing",
+       "Built dashboards in Tableau",
+       "Agile team",
+       "Automated external data",
+       "Mentored a junior",
+       "A/B tests with the product"
+      ]
+     },
+     {
+      "requirement": "Experience running A/B tests and making decisions from the results",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "Designed A/B tests",
+       "Free shipping A/B test"
+      ]
+     },
+     {
+      "requirement": "Strong SQL skills",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "GLM pricing",
+       "Wrote SQL queries",
+       "Python, SQL, R",
+       "Marts (pipeline/marts.sql)"
+      ]
+     },
+     {
+      "requirement": "Experience writing product requirements and user stories",
+      "kind": "must_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Ability to present findings to non-technical stakeholders",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "presented findings to the marketing",
+       "business stakeholders",
+       "Findings were presented"
+      ]
+     },
+     {
+      "requirement": "Experience working in Agile teams",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "Agile team"
+      ]
+     },
+     {
+      "requirement": "Experience with Mixpanel or Amplitude",
+      "kind": "nice_to_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Experience with Figma",
+      "kind": "nice_to_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "User research experience",
+      "kind": "nice_to_have",
+      "status": "covered",
+      "evidence": [
+       "Ran a survey of 300",
+       "short user study"
+      ]
+     },
+     {
+      "requirement": "sql",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "machine learning",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "agile",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "figma",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "mixpanel",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "amplitude",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     }
+    ],
+    "job_posting_mle.txt": [
+     {
+      "requirement": "3+ years building and deploying machine learning models in production",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "GLM pricing",
+       "Deployed the model as a Streamlit",
+       "3 years of experience building and deploying"
+      ]
+     },
+     {
+      "requirement": "Strong Python and SQL",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "GLM pricing",
+       "Python, SQL, R"
+      ]
+     },
+     {
+      "requirement": "Experience with PyTorch or TensorFlow",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "Fine-tuned a BERT",
+       "HRNet keypoint",
+       "Python, SQL, R"
+      ]
+     },
+     {
+      "requirement": "Experience with Docker and Kubernetes",
+      "kind": "must_have",
+      "status": "partial",
+      "evidence": [
+       "Streamlit app in Docker",
+       "Python, SQL, R"
+      ]
+     },
+     {
+      "requirement": "Experience with a cloud platform (AWS, GCP, or Azure)",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "Streamlit app in Docker",
+       "Python, SQL, R"
+      ]
+     },
+     {
+      "requirement": "Experience building data pipelines with Airflow or similar",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "Automated external data",
+       "orchestrated with Airflow",
+       "Ingest and clean"
+      ]
+     },
+     {
+      "requirement": "NLP or LLM experience",
+      "kind": "nice_to_have",
+      "status": "covered",
+      "evidence": [
+       "NLP project",
+       "Fine-tuned a BERT"
+      ]
+     },
+     {
+      "requirement": "MLflow or similar experiment tracking",
+      "kind": "nice_to_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Terraform",
+      "kind": "nice_to_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "python",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "sql",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "airflow",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "aws",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "docker",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "pytorch",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "nlp",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "machine learning",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "gcp",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "azure",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "kubernetes",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "terraform",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "tensorflow",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "llm",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "mlflow",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     }
+    ]
+   }
+  },
+  "backend_engineer": {
+   "about": "Alex Kim: backend engineer. Has Docker/Kubernetes/AWS/Terraform, no ML. Checks that 'deploying services' is not 'deploying ML models' and that Scrum counts as Agile.",
+   "files": [
+    "backend_cv.txt"
+   ],
+   "postings": {
+    "job_posting_pm.txt": [
+     {
+      "requirement": "2+ years working with data, analytics, or machine learning teams",
+      "kind": "must_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Experience running A/B tests and making decisions from the results",
+      "kind": "must_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Strong SQL skills",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "Tuned PostgreSQL queries",
+       "Go, Python, SQL"
+      ]
+     },
+     {
+      "requirement": "Experience writing product requirements and user stories",
+      "kind": "must_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Ability to present findings to non-technical stakeholders",
+      "kind": "must_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Experience working in Agile teams",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "Scrum sprints"
+      ]
+     },
+     {
+      "requirement": "Experience with Mixpanel or Amplitude",
+      "kind": "nice_to_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Experience with Figma",
+      "kind": "nice_to_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "User research experience",
+      "kind": "nice_to_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "sql",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "agile",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "figma",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "mixpanel",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "amplitude",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "machine learning",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     }
+    ],
+    "job_posting_mle.txt": [
+     {
+      "requirement": "3+ years building and deploying machine learning models in production",
+      "kind": "must_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Strong Python and SQL",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "REST APIs in Go and Python",
+       "Go, Python, SQL",
+       "Tuned PostgreSQL"
+      ]
+     },
+     {
+      "requirement": "Experience with PyTorch or TensorFlow",
+      "kind": "must_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Experience with Docker and Kubernetes",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "Containerized services with Docker",
+       "Go, Python, SQL"
+      ]
+     },
+     {
+      "requirement": "Experience with a cloud platform (AWS, GCP, or Azure)",
+      "kind": "must_have",
+      "status": "covered",
+      "evidence": [
+       "Kubernetes (EKS) on AWS",
+       "Terraform modules to provision AWS",
+       "Go, Python, SQL"
+      ]
+     },
+     {
+      "requirement": "Experience building data pipelines with Airflow or similar",
+      "kind": "must_have",
+      "status": "partial",
+      "evidence": [
+       "Wrote ETL jobs in Python"
+      ]
+     },
+     {
+      "requirement": "NLP or LLM experience",
+      "kind": "nice_to_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "MLflow or similar experiment tracking",
+      "kind": "nice_to_have",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "Terraform",
+      "kind": "nice_to_have",
+      "status": "covered",
+      "evidence": [
+       "Terraform modules",
+       "Go, Python, SQL"
+      ]
+     },
+     {
+      "requirement": "python",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "sql",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "aws",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "docker",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "kubernetes",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "terraform",
+      "kind": "tool",
+      "status": "covered",
+      "evidence": []
+     },
+     {
+      "requirement": "airflow",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "gcp",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "azure",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "pytorch",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "tensorflow",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "llm",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "nlp",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "machine learning",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     },
+     {
+      "requirement": "mlflow",
+      "kind": "tool",
+      "status": "gap",
+      "evidence": []
+     }
+    ]
+   }
+  },
+  "store_manager": {
+   "about": "Sam Lee: store manager, no tech experience. Negative test: every requirement of both tech postings must be a gap, nothing invented.",
+   "files": [
+    "retail_cv.txt"
+   ],
+   "negative": true
+  }
+ }
+}
