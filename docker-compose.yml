@@ -3,22 +3,18 @@ services:
     build: .
     ports:
       - "8501:8501"
-    env_file: .env
     environment:
-      CHROMA_HOST: chroma
-      CHROMA_PORT: "8000"
-    depends_on:
-      - chroma
-    restart: unless-stopped
-
-  chroma:
-    image: chromadb/chroma:0.5.23   # keep in step with the chromadb version in requirements.txt
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      EMBED_PROVIDER: ${EMBED_PROVIDER:-local}
+      RERANKER: ${RERANKER:-local}
+      FASTEMBED_CACHE_PATH: /app/data/models
+      STORE_DIR: /app/data/vectorstore
     volumes:
-      - chroma-data:/chroma/chroma
-    environment:
-      IS_PERSISTENT: "TRUE"
-      ANONYMIZED_TELEMETRY: "FALSE"
+      - app-data:/app/data
     restart: unless-stopped
 
 volumes:
-  chroma-data:
+  app-data:
