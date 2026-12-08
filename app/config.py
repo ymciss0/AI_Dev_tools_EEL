@@ -33,7 +33,12 @@ RERANK_MODEL = _get("RERANK_MODEL", "Xenova/ms-marco-MiniLM-L-6-v2")
 RERANK_CANDIDATES = int(_get("RERANK_CANDIDATES", "10"))
 
 TOP_K = int(_get("TOP_K", "3"))
-# Similarity needed to call a requirement "covered". Depends on the embedding model
-# (bge scores run higher than OpenAI's). Temporary: steps 5-6 add a reranker.
+# Gap detection (app/match.py). Cosine score of the best chunk for a requirement:
+#   >= MATCH_THRESHOLD -> covered;  WEAK_THRESHOLD..MATCH_THRESHOLD -> weak;  below -> gap.
+# bge values from our labeled sample: real matches 0.69+, real gaps up to 0.665,
+# non-tech CVs (two versions of a store manager CV) up to 0.611. Depends on the model:
+# bge scores run higher than OpenAI's.
 MATCH_THRESHOLD = float(_get("MATCH_THRESHOLD",
-                             {"local": "0.65", "openai": "0.40"}.get(EMBED_PROVIDER, "0.20")))
+                             {"local": "0.68", "openai": "0.40"}.get(EMBED_PROVIDER, "0.20")))
+WEAK_THRESHOLD = float(_get("WEAK_THRESHOLD",
+                            "0.62" if EMBED_PROVIDER == "local" else str(MATCH_THRESHOLD)))
