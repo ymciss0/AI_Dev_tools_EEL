@@ -4,7 +4,7 @@ Both stores have the same methods: add, query, all_chunks, count, reset.
 """
 import numpy as np
 
-from app import config, llm
+from app import config, embeddings
 from app.schemas import Chunk
 
 
@@ -21,7 +21,7 @@ class MemoryStore:
         new = [c for c in chunks if c.id not in existing]
         if not new:
             return 0
-        v = np.array(llm.embed([c.text for c in new]))
+        v = embeddings.embed_documents([embeddings.embedding_text(c) for c in new])
         self.vecs = v if self.vecs.size == 0 else np.vstack([self.vecs, v])
         self.chunks += new
         return len(new)
@@ -29,9 +29,8 @@ class MemoryStore:
     def query(self, text: str, k: int = 3) -> list[tuple[Chunk, float]]:
         if not self.chunks:
             return []
-        q = np.array(llm.embed([text])[0])
-        norms = np.linalg.norm(self.vecs, axis=1) * (np.linalg.norm(q) or 1)
-        sims = self.vecs @ q / np.where(norms == 0, 1, norms)
+        q = embeddings.embed_query(text)
+        sims = self.vecs @ q   # vectors are normalized: dot product = cosine
         idx = np.argsort(-sims)[:k]
         return [(self.chunks[i], float(sims[i])) for i in idx]
 
@@ -67,7 +66,7 @@ class ChromaStore:
         self.col.add(
             ids=[c.id for c in new],
             documents=[c.text for c in new],
-            embeddings=llm.embed([c.text for c in new]),
+            embeddings=embeddings.embed_documents([embeddings.embedding_text(c) for c in new]).tolist(),
             metadatas=[{"source_doc": c.source_doc, "section": c.section,
                         "role": c.role, "date": c.date} for c in new],
         )
@@ -80,7 +79,7 @@ class ChromaStore:
         n = self.count()
         if n == 0:
             return []
-        r = self.col.query(query_embeddings=llm.embed([text]), n_results=min(k, n))
+        r = self.col.query(query_embeddings=[embeddings.embed_query(text).tolist()], n_results=min(k, n))
         return [(self._to_chunk(i, d, m), 1.0 - dist)   # cosine distance -> similarity
                 for i, d, m, dist in zip(r["ids"][0], r["documents"][0], r["metadatas"][0], r["distances"][0])]
 
