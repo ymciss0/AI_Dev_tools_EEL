@@ -109,10 +109,12 @@ with tab2:
         c1.metric("Must-haves covered", f"{cov['must_have']:.0%}")
         c2.metric("All requirements covered", f"{cov['overall']:.0%}")
         c3.metric("Gaps", len(cov["gaps"]))
-        rows = [{"": {"covered": "✅", "weak": "⚠️", "gap": "❌"}[strength(m)],
+        # "alternative": a tool listed as an option next to one the person has ("AWS, GCP, or Azure").
+        rows = [{"": {"covered": "✅", "weak": "⚠️", "gap": "❌", "alternative": "➖"}[strength(m)],
                  "Requirement": m.requirement,
                  "Type": m.kind.replace("_", " "), "Score": round(m.score, 2),
-                 "Best evidence": m.chunks[0].text if (m.chunks and strength(m) != "gap") else "—"}
+                 "Best evidence": (f"Not needed: you have {m.alternative_to}" if m.alternative_to
+                                   else m.chunks[0].text if (m.chunks and strength(m) != "gap") else "—")}
                 for m in ss.matches]
         st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
         if cov.get("weak"):

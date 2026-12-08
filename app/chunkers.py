@@ -198,12 +198,53 @@ def _role_headers(lines: list[str]) -> set[int]:
     return out
 
 
+WRAP_RATIO = 0.8                                    # a line this close to the widest line ran out of room
+WRAP_MARKER_RE = re.compile(r"^\s*(–|\d+[.)])\s+")   # "– saving..." / "2. It..." can be the rest of a line
+HEADER_SEP_RE = re.compile(r" [—–|] ")              # "Acme — Data Scientist", "Analyst | 2021"
+
+
+def _wrap_width(lines: list[str]) -> int:
+    """Widest line, ignoring rare very long ones (URLs, skill lists)."""
+    lengths = sorted(len(l) for l in lines if l)
+    return lengths[int(0.95 * (len(lengths) - 1))] if lengths else 0
+
+
+def _is_wrap(lines: list[str], i: int, last: str, width: int, headers: set[int]) -> bool:
+    """Is lines[i] the rest of a bullet whose last line was `last`?
+
+    PDFs cut long bullets into lines of the page width. The rest can start
+    with a capital, a number or a dash ("AWS SageMaker for 3 teams").
+    Joined when the line above is nearly full width and lines[i] does not
+    look like the start of a new entry (a date, "—" or "|", a heading, or
+    a short title just before a bullet list, like a project name).
+    """
+    line = lines[i]
+    if not width or len(last) < WRAP_RATIO * width or last.endswith((".", ":", "!", "?")):
+        return False
+    if DATE_RE.search(line) or HEADER_SEP_RE.search(line) or accept_heading(detect_heading(line), "cv"):
+        return False
+    if i in headers:
+        # Lines up to the next bullet form an entry header if one has a date or a separator.
+        block = []
+        j = i
+        while j < len(lines) and j in headers:
+            block.append(lines[j])
+            j += 1
+        if any(DATE_RE.search(b) or HEADER_SEP_RE.search(b) for b in block):
+            return False
+        if line[0].isupper() and _looks_like_title(line):
+            return False
+    return True
+
+
 def chunk_cv(text: str, source_doc: str) -> list[Chunk]:
     """CV: one chunk per bullet, with section, role and date.
 
     Rules (simple on purpose, improve as needed):
     - A heading (see accept_heading) starts a new section.
-    - A bullet line starts a new chunk. Wrapped lines are joined to it.
+    - A bullet line starts a new chunk. Wrapped lines are joined to it: a line
+      starting lowercase, after ",", "and", "&", or after a nearly full-width
+      line (PDF wrap, see _is_wrap).
     - Role = the 1-3 lines just before a bullet list (joined with " | "), when
       we are in an experience/projects-like section, OR the lines contain a
       date or a separator ("—", "|", ",", " at "), OR it is a short title.
@@ -215,9 +256,11 @@ def chunk_cv(text: str, source_doc: str) -> list[Chunk]:
     """
     lines = [raw.strip() for raw in text.splitlines()]
     headers = _role_headers(lines)
+    width = _wrap_width(lines)
     chunks: list[Chunk] = []
     section, role, date = "", "", ""
     current: list[str] = []
+    marker = ""                   # bullet kind of the current chunk: "-", "•", "number"...
     header: list[str] = []
 
     def flush():
@@ -244,11 +287,20 @@ def chunk_cv(text: str, source_doc: str) -> list[Chunk]:
             section, role, date = sec, "", ""
             header = []
             continue
-        if BULLET_RE.match(line):
+        bullet = BULLET_RE.match(line)
+        if bullet:
+            kind = "number" if bullet.group(1)[0].isdigit() else bullet.group(1)
+            # "– saving..." or "2. It..." under a full-width "- " bullet is the rest of
+            # that line, not a new bullet (a list of the same kind is a real list).
+            if (current and kind != marker and WRAP_MARKER_RE.match(line)
+                    and _is_wrap(lines, i, lines[i - 1], width, headers)):
+                current.append(line)
+                continue
             flush()
-            current = [BULLET_RE.sub("", line)]
+            current, marker = [BULLET_RE.sub("", line)], kind
             continue
-        if current and (line[0].islower() or current[-1].endswith((",", "and", "&"))):
+        if current and (line[0].islower() or current[-1].endswith((",", "and", "&"))
+                        or _is_wrap(lines, i, lines[i - 1], width, headers)):
             current.append(line)  # wrapped bullet line
             continue
         flush()

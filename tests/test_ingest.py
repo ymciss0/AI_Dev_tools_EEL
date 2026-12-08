@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.chunkers import (CV_SECTIONS, MAX_WORDS, REPORT_SECTIONS, _course, clean_markdown,
+from app.chunkers import (CV_SECTIONS, MAX_WORDS, REPORT_SECTIONS, _course, chunk_cv, clean_markdown,
                           find_headings, section_for)
 from app.ingest import IngestError, chunk_text, classify_document, ingest, normalize_text, read_file
 
@@ -188,6 +188,43 @@ def test_cv_without_headings_still_finds_roles(keep_blank_lines):
     assert _chunk(chunks, "churn").role == "Data Analyst Intern, Contoso Retail — 2020"
     assert _chunk(chunks, "Fine-tuned a BERT").role == "Restaurant Review Sentiment App"
     assert _chunk(chunks, "MS in Data Science").role == ""   # education keeps no project role
+
+
+# A PDF cuts long bullets at the page width; the rest can start with a capital,
+# a number or a dash. Text as pypdf gives it for a LibreOffice-made PDF.
+WRAP_ROLE = "Data Scientist, Northwind Insurance — 2021 - 2024"
+WRAP_BULLET = "- Built a customer churn model in scikit-learn and deployed it as a batch job on"
+
+
+@pytest.mark.parametrize("rest", ["AWS SageMaker for three regional teams",
+                                  "30% fewer cancellations in the first quarter",
+                                  "– saving two days of work each month",
+                                  "2. It now serves one million users a day"])
+def test_pdf_wrapped_bullet_is_joined(rest):
+    text = "\n".join(["EXPERIENCE", WRAP_ROLE, WRAP_BULLET, rest,
+                      "- Second bullet with enough text to be kept"])
+    chunks = chunk_cv(text, "cv.pdf")
+    assert [c.text for c in chunks] == [WRAP_BULLET[2:] + " " + rest,
+                                        "Second bullet with enough text to be kept"]
+    assert {c.role for c in chunks} == {WRAP_ROLE}   # the rest never becomes a role
+
+
+@pytest.mark.parametrize("after, role", [
+    (["Northwind Labs", "Analyst | 2019 - 2021"], "Northwind Labs | Analyst | 2019 - 2021"),
+    (["Contoso Retail — Analyst"], "Contoso Retail — Analyst"),
+    (["Review Classifier"], "Review Classifier"),          # a project title, no date
+])
+def test_new_entry_after_full_width_bullet_is_not_joined(after, role):
+    text = "\n".join(["EXPERIENCE", WRAP_ROLE, WRAP_BULLET + " AWS"] + after +
+                     ["- Second bullet with enough text to be kept"])
+    chunks = chunk_cv(text, "cv.pdf")
+    assert chunks[0].text == WRAP_BULLET[2:] + " AWS"
+    assert _chunk(chunks, "Second bullet").role == role
+
+
+def test_numbered_list_is_not_joined():
+    text = "\n".join(["EXPERIENCE", WRAP_ROLE, "1. " + WRAP_BULLET[2:], "2. Second bullet with enough text"])
+    assert len(chunk_cv(text, "cv.pdf")) == 2
 
 
 # ---------- 6. Report and README chunks ----------
