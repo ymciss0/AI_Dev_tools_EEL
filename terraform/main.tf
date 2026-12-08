@@ -20,6 +20,15 @@ variable "repo_url" {
     error_message = "repo_url must be a public HTTPS github.com repository URL."
   }
 }
+variable "repo_ref" {
+  description = "Git branch or tag to deploy. Use the Part C branch until its PR is merged."
+  type        = string
+  default     = "main"
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._/-]+$", var.repo_ref))
+    error_message = "repo_ref must be a branch or tag name without shell metacharacters."
+  }
+}
 variable "openai_secret_arn" {
   description = "Optional ARN of an existing Secrets Manager secret whose text is the API key."
   type        = string
@@ -93,19 +102,25 @@ resource "aws_security_group" "app" {
 resource "aws_instance" "app" {
   ami                    = data.aws_ami.ubuntu.id
   instance_type          = var.instance_type
+  associate_public_ip_address = true
   vpc_security_group_ids = [aws_security_group.app.id]
   iam_instance_profile   = aws_iam_instance_profile.app.name
   depends_on             = [aws_iam_role_policy.secret]
-  root_block_device { volume_size = 30 }
+  root_block_device {
+    volume_size           = 30
+    encrypted             = true
+    delete_on_termination = true
+  }
+  metadata_options { http_tokens = "required" }
 
-  # Note: the key ends up in instance user data. Fine for a class demo;
-  # use AWS Secrets Manager for anything real.
+  # Only the secret ARN goes into user data. The key is fetched on the VM.
   user_data = <<-EOF
     #!/bin/bash
     set -e
     apt-get update && apt-get install -y docker.io docker-compose-v2 git awscli
     systemctl enable --now docker
     git clone ${var.repo_url} /opt/app && cd /opt/app
+    git checkout ${var.repo_ref}
     printf 'LLM_PROVIDER=mock\n' > .env
     if [ -n '${var.openai_secret_arn}' ]; then
       for attempt in 1 2 3 4 5 6; do
