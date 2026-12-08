@@ -33,7 +33,9 @@ from app.store import MemoryStore  # noqa: E402
 
 DATA = ROOT / "sample_data"
 POSTINGS = ["job_posting_pm.txt", "job_posting_mle.txt"]
-OK = {"covered": {"covered"}, "partial": {"covered", "weak"}, "gap": {"gap"}}   # app answers counted as right
+# App answers counted as right. "alternative" = a tool listed as an option next to one the person has:
+# not claimed and not a gap, so it is right where the label says gap.
+OK = {"covered": {"covered"}, "partial": {"covered", "weak"}, "gap": {"gap", "alternative"}}
 
 
 def evaluate_profile(name: str, profile: dict) -> tuple[list[dict], list[str]]:
@@ -50,7 +52,7 @@ def evaluate_profile(name: str, profile: dict) -> tuple[list[dict], list[str]]:
         matches = match_requirements(reqs, store)
         seconds = time.time() - t
         r = dict(profile=name, posting=posting, seconds=seconds, n=0, right=0, false_covered=[], missed=[],
-                 weak_on_match=[], weak_on_gap=[], no_evidence=[], unlabeled=[], hit=0, hit_n=0)
+                 weak_on_match=[], weak_on_gap=[], alternative=[], no_evidence=[], unlabeled=[], hit=0, hit_n=0)
         for m in matches:
             label = {"status": "gap", "evidence": []} if profile.get("negative") else labels.get(m.requirement)
             if label is None:
@@ -68,6 +70,8 @@ def evaluate_profile(name: str, profile: dict) -> tuple[list[dict], list[str]]:
                 r["weak_on_gap"].append(tag)
             elif app == "weak" and truth == "covered":
                 r["weak_on_match"].append(tag)
+            elif app == "alternative":
+                r["alternative"].append(f"{tag} -> has {m.alternative_to}")
             if truth != "gap" and label["evidence"] and m.kind != "tool":
                 r["hit_n"] += 1
                 found = any(q in c.text for c in m.chunks[:3] for q in label["evidence"])
@@ -102,12 +106,14 @@ def main():
                f"**{tot['false_covered']}** | **{tot['missed']}** | **{tot['weak_on_match']}** | "
                f"**{tot['weak_on_gap']}** | "
                f"**{tot['hit']}/{tot['hit_n']}** | |")
-    out.append("\nRight = covered→covered, partial→covered or weak, gap→gap. Weak = shown to the user "
+    out.append("\nRight = covered→covered, partial→covered or weak, gap→gap or alternative. Weak = shown to the user "
                "as 'related experience, check it'. False covered = the app claims experience the "
-               "person doesn't have (the worst error).\n")
+               "person doesn't have (the worst error). Alternative = a tool the posting lists as an option "
+               "next to one the person has (\"AWS, GCP, or Azure\"): not a gap, not claimed.\n")
     details = [(k, title) for k, title in (("false_covered", "False covered"), ("missed", "Missed"),
                                            ("weak_on_match", "Weak on a real match"),
                                            ("weak_on_gap", "Weak on a gap"),
+                                           ("alternative", "Alternatives (not a gap, not claimed)"),
                                            ("no_evidence", "Labeled evidence not in the top 3"),
                                            ("unlabeled", "Not in the answer key"))]
     for k, title in details:

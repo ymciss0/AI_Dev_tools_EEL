@@ -40,6 +40,9 @@ class Match(BaseModel):
     scores: list[float] = Field(default_factory=list)
     score: float = 0.0     # best similarity score
     covered: bool = False
+    # Set when the posting lists this tool as an option next to one the person has
+    # ("AWS, GCP, or Azure": gcp -> "aws"). Not a gap, but not covered either.
+    alternative_to: str = ""
 
 
 class Bullet(BaseModel):

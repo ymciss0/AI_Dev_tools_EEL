@@ -72,6 +72,23 @@ def test_coverage_lists_weak_inside_gaps():
     assert cov["must_have"] == pytest.approx(1 / 3)
 
 
+def test_or_list_alternatives_are_not_gaps_and_not_covered():
+    aws = Chunk(id="3", text="Deployed models on AWS with SageMaker", source_doc="cv")
+    reqs = Requirements(must_have=["Experience with a cloud platform (AWS, GCP, or Azure)"],
+                        tools=["aws", "gcp", "azure", "kubernetes"])
+    ms = {m.requirement: m for m in match_requirements(reqs, FakeStore([aws], score=0.95))}
+    assert strength(ms["aws"]) == "covered"
+    for tool in ("gcp", "azure"):
+        assert ms[tool].covered is False                      # never claimed
+        assert ms[tool].alternative_to == "aws"
+        assert strength(ms[tool]) == "alternative"
+    assert strength(ms["kubernetes"]) == "gap"                # not in any "or" list
+    cov = coverage(list(ms.values()))
+    assert cov["gaps"] == ["kubernetes"]
+    assert cov["alternatives"] == {"gcp": "aws", "azure": "aws"}
+    assert cov["overall"] == pytest.approx(4 / 5)             # sentence + aws + 2 alternatives
+
+
 def _models_downloaded() -> bool:
     cache = Path(config.FASTEMBED_CACHE_PATH)
     return any(cache.glob("*bge-small-en-v1.5*")) and any(cache.glob("*ms-marco-MiniLM-L-6-v2*"))
