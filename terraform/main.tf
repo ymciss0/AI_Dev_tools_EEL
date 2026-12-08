@@ -1,6 +1,6 @@
-# Optional: one EC2 VM that clones the repo and runs docker compose.
-# terraform init && terraform apply -var="repo_url=https://github.com/<you>/job-assistant.git" -var="openai_api_key=sk-..."
-# Then open http://<public_ip>:8501. Run `terraform destroy` after the demo.
+# Optional: one EC2 VM that clones the public repository and runs Docker Compose.
+# Store a real model API key in AWS Secrets Manager; pass only its ARN here.
+# Set allowed_cidr to the audience's IP/CIDR, then destroy after the demo.
 
 terraform {
   required_providers {
@@ -12,14 +12,57 @@ provider "aws" { region = var.region }
 
 variable "region" { default = "us-east-1" }
 variable "instance_type" { default = "t3.medium" }
-variable "repo_url" { type = string }
-variable "openai_api_key" {
-  type      = string
-  sensitive = true
+variable "repo_url" {
+  type    = string
+  default = "https://github.com/ymciss0/AI_Dev_tools_EEL.git"
+  validation {
+    condition     = can(regex("^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\\.git)?$", var.repo_url))
+    error_message = "repo_url must be a public HTTPS github.com repository URL."
+  }
+}
+variable "openai_secret_arn" {
+  description = "Optional ARN of an existing Secrets Manager secret whose text is the API key."
+  type        = string
+  default     = ""
 }
 variable "allowed_cidr" {
-  description = "Who can open the app. Use your IP/32 for safety."
-  default     = "0.0.0.0/0"
+  description = "Who can open the app, e.g. your public IP/32 or an agreed demo audience CIDR."
+  type        = string
+  validation {
+    condition     = can(cidrnetmask(var.allowed_cidr))
+    error_message = "allowed_cidr must be an IPv4 CIDR, e.g. 203.0.113.4/32."
+  }
+}
+
+resource "aws_iam_role" "app" {
+  name_prefix = "job-assistant-"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Principal = { Service = "ec2.amazonaws.com" }
+      Action = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "secret" {
+  count = var.openai_secret_arn == "" ? 0 : 1
+  name  = "read-api-key"
+  role  = aws_iam_role.app.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = ["secretsmanager:GetSecretValue"]
+      Resource = var.openai_secret_arn
+    }]
+  })
+}
+
+resource "aws_iam_instance_profile" "app" {
+  name_prefix = "job-assistant-"
+  role        = aws_iam_role.app.name
 }
 
 data "aws_ami" "ubuntu" {
@@ -51,6 +94,8 @@ resource "aws_instance" "app" {
   ami                    = data.aws_ami.ubuntu.id
   instance_type          = var.instance_type
   vpc_security_group_ids = [aws_security_group.app.id]
+  iam_instance_profile   = aws_iam_instance_profile.app.name
+  depends_on             = [aws_iam_role_policy.secret]
   root_block_device { volume_size = 30 }
 
   # Note: the key ends up in instance user data. Fine for a class demo;
@@ -58,10 +103,20 @@ resource "aws_instance" "app" {
   user_data = <<-EOF
     #!/bin/bash
     set -e
-    apt-get update && apt-get install -y docker.io docker-compose-v2 git
+    apt-get update && apt-get install -y docker.io docker-compose-v2 git awscli
+    systemctl enable --now docker
     git clone ${var.repo_url} /opt/app && cd /opt/app
-    cp .env.example .env
-    sed -i "s|^OPENAI_API_KEY=.*|OPENAI_API_KEY=${var.openai_api_key}|" .env
+    printf 'LLM_PROVIDER=mock\n' > .env
+    if [ -n '${var.openai_secret_arn}' ]; then
+      for attempt in 1 2 3 4 5 6; do
+        api_key="$(aws secretsmanager get-secret-value --secret-id '${var.openai_secret_arn}' --region '${var.region}' --query SecretString --output text)" && break
+        sleep 10
+      done
+      test -n "$api_key"
+      printf 'LLM_PROVIDER=openai\nOPENAI_API_KEY=%s\n' "$api_key" > .env
+      unset api_key
+    fi
+    chmod 600 .env
     docker compose up -d --build
   EOF
 
