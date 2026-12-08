@@ -1,6 +1,7 @@
 """Person A: find evidence for each requirement and spot the gaps."""
 import re
 
+from app import rerank
 from app import config
 from app.extract import find_terms
 from app.schemas import Chunk, Match, Requirements
@@ -23,7 +24,7 @@ def match_requirements(reqs: Requirements, store, k: int | None = None,
     all_chunks = store.all_chunks()
     results = []
     for text, kind in reqs.items():
-        hits = store.query(text, k)
+        hits = rerank.search(store, text, k)   # FAISS top candidates -> reranker -> top k
         chunks = [c for c, _ in hits]
         scores = [round(s, 3) for _, s in hits]
         # Named tools inside the requirement ("Strong SQL skills" -> ["sql"]).

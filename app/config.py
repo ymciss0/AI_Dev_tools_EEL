@@ -26,6 +26,12 @@ FASTEMBED_CACHE_PATH = _get("FASTEMBED_CACHE_PATH", os.path.expanduser("~/.cache
 STORE_DIR = _get("STORE_DIR", ".vectorstore")
 STORE_TTL_HOURS = float(_get("STORE_TTL_HOURS", "24"))
 
+# Reranker (app/rerank.py): FAISS top RERANK_CANDIDATES -> cross-encoder -> top TOP_K.
+# "local" runs on this machine; "none" keeps the FAISS order (offline tests).
+RERANKER = _get("RERANKER", "none" if EMBED_PROVIDER == "mock" else "local")
+RERANK_MODEL = _get("RERANK_MODEL", "Xenova/ms-marco-MiniLM-L-6-v2")
+RERANK_CANDIDATES = int(_get("RERANK_CANDIDATES", "10"))
+
 TOP_K = int(_get("TOP_K", "3"))
 # Similarity needed to call a requirement "covered". Depends on the embedding model
 # (bge scores run higher than OpenAI's). Temporary: steps 5-6 add a reranker.

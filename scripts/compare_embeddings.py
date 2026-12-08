@@ -1,10 +1,11 @@
-"""Compare ways of embedding chunks, using hand-labeled requirements.
+"""Compare ways of embedding and ranking chunks, using hand-labeled requirements.
 
 Indexes the sample CV, README and report, then for each job requirement checks
 where the first relevant chunk ranks. Prints hit@3, hit@5, recall@5 and MRR per
-variant, plus the best score of covered requirements vs real gaps.
+variant, plus the best score of covered requirements vs real gaps. The last row
+adds the reranker (FAISS top RERANK_CANDIDATES -> cross-encoder), as the app does.
 
-Uses the local model (BAAI/bge-small-en-v1.5); it is downloaded on first run.
+Uses the local models (bge-small, ms-marco reranker); downloaded on first run.
 Run from the repo root:  python scripts/compare_embeddings.py
 
 The labels are a small first set. Step 7 (evaluation) grows them.
@@ -17,8 +18,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ["EMBED_PROVIDER"] = "local"   # before app.config is imported
+os.environ["RERANKER"] = "local"
 
-from app import embeddings  # noqa: E402
+from app import config, embeddings, rerank  # noqa: E402
 from app.ingest import ingest  # noqa: E402
 
 DATA = Path(__file__).resolve().parent.parent / "sample_data"
@@ -80,28 +82,43 @@ def main():
           f"({n_cov} with evidence, {len(queries) - n_cov} real gaps)\n")
     print(f"{'documents':24} {'query':10} {'hit@3':>6} {'hit@5':>6} {'recall@5':>9} {'MRR':>5}"
           f"   {'covered best':>12}   {'gaps best':>9}")
+
+    def report(name, qname, orders, bests):
+        """orders[qi] = chunk indexes best first; bests[qi] = best score."""
+        hit3 = hit5 = rec5 = mrr = 0.0
+        cov_best, gap_best = [], []
+        for qi, req in enumerate(queries):
+            order, rel = orders[qi], relevant[req]
+            if not rel:
+                gap_best.append(bests[qi])
+                continue
+            cov_best.append(bests[qi])
+            rank = 1 + next((r for r, i in enumerate(order) if i in rel), 98)
+            hit3 += rank <= 3
+            hit5 += rank <= 5
+            rec5 += len(set(order[:5]) & rel) / min(len(rel), 5)
+            mrr += 1 / rank
+        print(f"{name:24} {qname:10} {hit3 / n_cov:6.0%} {hit5 / n_cov:6.0%} {rec5 / n_cov:9.0%} "
+              f"{mrr / n_cov:5.2f}   {min(cov_best):5.2f}–{max(cov_best):<5.2f}  "
+              f"{min(gap_best):5.2f}–{max(gap_best):.2f}")
+
     for name, docs in doc_variants.items():
         d = embeddings.embed_documents(docs)
         for qname, q in (("no prefix", q_plain), ("prefix", q_prefix)):
             scores = q @ d.T
-            hit3 = hit5 = rec5 = mrr = 0.0
-            cov_best, gap_best = [], []
-            for qi, req in enumerate(queries):
-                order = list(np.argsort(-scores[qi]))
-                best = float(scores[qi, order[0]])
-                rel = relevant[req]
-                if not rel:
-                    gap_best.append(best)
-                    continue
-                cov_best.append(best)
-                rank = 1 + next(r for r, i in enumerate(order) if i in rel)
-                hit3 += rank <= 3
-                hit5 += rank <= 5
-                rec5 += len(set(order[:5]) & rel) / min(len(rel), 5)
-                mrr += 1 / rank
-            print(f"{name:24} {qname:10} {hit3 / n_cov:6.0%} {hit5 / n_cov:6.0%} {rec5 / n_cov:9.0%} "
-                  f"{mrr / n_cov:5.2f}   {min(cov_best):.2f}–{max(cov_best):.2f}   "
-                  f"{min(gap_best):.2f}–{max(gap_best):.2f}")
+            orders = [list(np.argsort(-row)) for row in scores]
+            report(name, qname, orders, [float(row.max()) for row in scores])
+
+    # As the app does: FAISS top candidates -> reranker. Scores here are raw reranker scores.
+    d = embeddings.embed_documents(doc_variants["text (role)  [used]"])
+    orders, bests = [], []
+    for qi in range(len(queries)):
+        cand = list(np.argsort(-(q_prefix[qi] @ d.T))[:config.RERANK_CANDIDATES])
+        r = rerank.rerank_scores(queries[qi], [chunks[i] for i in cand])
+        orders.append([cand[j] for j in np.argsort(-r)])
+        bests.append(float(r.max()))
+    report(f"+ reranker (top {config.RERANK_CANDIDATES})", "prefix", orders, bests)
+    print("\n(covered best / gaps best: cosine for the embedding rows, raw reranker score for the last row)")
 
 
 if __name__ == "__main__":
