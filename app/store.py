@@ -51,7 +51,10 @@ class ChromaStore:
     def __init__(self, collection: str = "default"):
         import chromadb
         if config.CHROMA_HOST:
-            self.client = chromadb.HttpClient(host=config.CHROMA_HOST, port=config.CHROMA_PORT)
+            self.client = chromadb.HttpClient(
+                host=config.CHROMA_HOST, port=config.CHROMA_PORT,
+                headers={"Content-Type": "application/json"},
+            )
         else:
             self.client = chromadb.PersistentClient(path=config.CHROMA_PATH)
         self.name = collection
@@ -101,4 +104,6 @@ def get_store(collection: str = "default"):
     try:
         return ChromaStore(collection)
     except ImportError:
+        if config.CHROMA_HOST:
+            raise  # a configured remote store must not silently lose persistence
         return MemoryStore(collection)
