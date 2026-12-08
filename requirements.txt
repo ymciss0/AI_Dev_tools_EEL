@@ -1,8 +1,9 @@
-streamlit>=1.38
+streamlit>=1.55,<2
 openai>=1.40
 chromadb>=0.5.5,<0.6
 pypdf>=4.0
 python-docx>=1.1
+docxtpl>=0.20,<1
 pydantic>=2.6
 numpy>=1.26
 pandas>=2.0

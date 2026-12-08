@@ -12,7 +12,9 @@ Every bullet in the output comes from your own documents. The app shows which re
 4. **Match.** For each requirement, we search for the best pieces of evidence. Tools like "SQL" are also checked by exact word match.
 5. **Gap analysis.** Requirements with no good evidence are shown as gaps.
 6. **Generate.** The LLM rewrites the evidence into a resume. Each bullet must point to its source. We remove any bullet or skill we can't trace back.
-7. **Render.** We fill a Word template and convert it to PDF with LibreOffice.
+7. **Render.** We fill a built-in Jinja DOCX template with `docxtpl`; the exported
+   resume links each bullet to its original claim in an evidence appendix.
+   LibreOffice converts the DOCX to PDF.
 
 ## Project layout
 
@@ -27,14 +29,14 @@ app/
   extract.py     job posting -> requirements              (Person B)
   generate.py    resume + cover letter, grounding check   (Person B)
   metrics.py     keyword coverage before vs. after        (Person B)
-  render.py      Word template -> .docx -> .pdf           (Person C)
+  render.py      docxtpl -> sourced .docx -> .pdf          (Person C)
   pipeline.py    the full flow, used by UI and tests
 ui/streamlit_app.py                                       (Person C)
 templates/       default resume and cover letter templates
 scripts/make_templates.py   builds the templates
 sample_data/     a fake CV and two job postings for testing
 tests/           end-to-end test (no API key needed)
-terraform/       optional: deploy on one AWS VM
+terraform/       optional: deploy on one AWS VM (requires AWS credentials)
 ```
 
 ## Run it
@@ -42,7 +44,7 @@ terraform/       optional: deploy on one AWS VM
 ### Option 1: Docker (recommended)
 
 ```bash
-cp .env.example .env        # add your API key
+cp .env.example .env        # mock mode works without a key
 docker compose up --build
 ```
 
@@ -53,12 +55,12 @@ Open http://localhost:8501.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # add your API key
-export $(grep -v '^#' .env | xargs)
-streamlit run ui/streamlit_app.py
+LLM_PROVIDER=mock streamlit run ui/streamlit_app.py
 ```
 
-LibreOffice is needed for PDF export. Without it you still get the .docx.
+For real model calls, set `LLM_PROVIDER=openai` and configure a compatible
+provider in the local `.env` file. Do not commit credentials. LibreOffice is
+needed for PDF export; without it you still get the DOCX.
 
 ### Mock mode (no API key)
 
@@ -82,9 +84,36 @@ These live in `app/schemas.py`. Everyone codes against them.
 
 ## Templates
 
-Three resume templates (classic, modern, compact) and two cover letter templates are built in. To change them, edit `scripts/make_templates.py` and run it again.
+Three resume templates (classic, modern, compact) and two cover letter templates
+are built in. They contain Jinja placeholders. To edit their content or styles,
+update `scripts/make_templates.py`, then run it again. User-uploaded templates
+are out of scope for this MVP.
 
-Users can also upload their own .docx. We keep its page setup, fonts and styles, and write the content with the styles Title, Subtitle, Heading 1, Heading 2, List Bullet and Normal.
+The exported resume includes an evidence appendix. Each bullet's `[S#]` link
+points to its source document name, role, date, and original text. The UI also
+shows the same source under each bullet. Review generated summaries and cover
+letters manually; source-linked resume bullets alone are not a complete factual
+verification of those sections.
+
+## Optional AWS demo deployment
+
+Terraform creates a single EC2 instance, an app-only security group, and an
+instance role. Supply `allowed_cidr` explicitly to limit who can open the
+unauthenticated app. An optional `openai_secret_arn` points to an *existing*
+AWS Secrets Manager secret containing the API key as plain secret text; the
+key itself must not be passed as a Terraform variable. With no secret ARN,
+the deployment runs in offline mock mode, which is useful for infrastructure
+checks but is not a live LLM demonstration.
+
+```bash
+cd terraform
+terraform init
+terraform apply -var='allowed_cidr=YOUR_PUBLIC_IP/32' -var='openai_secret_arn=YOUR_SECRET_ARN'
+# terraform destroy -var='allowed_cidr=YOUR_PUBLIC_IP/32' -var='openai_secret_arn=YOUR_SECRET_ARN'
+```
+
+The app has no user authentication. Use synthetic sample documents for a public
+demo and tear down the VM and its Chroma volume after use.
 
 ## Evaluation
 
